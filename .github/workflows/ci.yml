@@ -1,0 +1,46 @@
+name: ci
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  proofs:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.24"
+
+      # The proofs are about the bytecode that geas assembles from evm/asm/main.eas.
+      - name: Assemble the verifier
+        run: |
+          go install github.com/fjl/geas/cmd/geas@v0.3.3
+          "$(go env GOPATH)/bin/geas" -a -no-nl evm/asm/main.eas > runtime.hex
+          cmp runtime.hex <(tr -d '\n' < evm/bytecode/leanxmss.hex)
+
+      - name: Proved bytecode
+        run: python3 tools/generate-code.py --check
+
+      - name: Install elan
+        run: |
+          curl -sSfL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh \
+            | sh -s -- -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+
+      # EthLib and Mathlib take long to build, so their builds are kept per pinned commit.
+      - uses: actions/cache@v4
+        with:
+          path: .lake/packages
+          key: lake-${{ hashFiles('lake-manifest.json', 'lean-toolchain') }}
+
+      - name: Mathlib cache
+        run: lake exe cache get
+
+      # Two threads per file keep the files that build at once within the runner's 16 GB.
+      - name: Proofs and the check of their axioms
+        env:
+          LEAN_NUM_THREADS: "2"
+        run: lake build --wfail LeanXmssFv Checks

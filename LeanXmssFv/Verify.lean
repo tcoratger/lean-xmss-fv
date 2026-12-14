@@ -52,24 +52,30 @@ theorem run_digits {dg : U256} {P root m R : List UInt8} {e : Nat}
 theorem gapWord_eq_zero (dg : U256) :
     gapWord dg = 0 ↔ ((List.range 80).map (digitAt dg)).sum = 160 := by
   have hsum := Swar.swar_sum dg.toNat
-  simp only [Swar.M2, Swar.M4, Swar.K, Nat.reducePow] at hsum
+  simp only [Swar.M2, Swar.M4, Swar.K, show (2 : Nat) ^ 8 = 256 from rfl] at hsum
   rw [gapWord, xor_eq_zero, toNat_getByte _ _ (by decide)]
   simp only [mul, add, BitVec.toNat_mul, BitVec.toNat_add, toNat_bitwiseAnd, toNat_bitwiseShr,
-    BitVec.toNat_ofNat, Nat.reducePow, Nat.reduceMod, Nat.reduceSub, Nat.reduceMul]
-  generalize hX : (dg.toNat / 79228162514264337593543950336 &&&
-    292300327466180583640736966543256603931186508595) + (292300327466180583640736966543256603931186508595 &&&
-      dg.toNat / 79228162514264337593543950336 / 4) = X at hsum ⊢
+    show (96#256 : U256).toNat = 96 from rfl, show (2#256 : U256).toNat = 2 from rfl,
+    show (4#256 : U256).toNat = 4 from rfl, show (12#256 : U256).toNat = 12 from rfl,
+    show (160#256 : U256).toNat = 160 from rfl,
+    show (0x3333333333333333333333333333333333333333#256 : U256).toNat =
+      0x3333333333333333333333333333333333333333 from rfl,
+    show (0xf0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f#256 : U256).toNat =
+      0xf0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f from rfl,
+    show (0x101010101010101010101010101010101010101#256 : U256).toNat =
+      0x101010101010101010101010101010101010101 from rfl,
+    show (31 - 12) * 8 = 152 from rfl]
+  -- The two masked words fit in 160 bits, so their sums do not wrap.
+  generalize hX : (dg.toNat / 2 ^ 96 &&& 0x3333333333333333333333333333333333333333) +
+    (0x3333333333333333333333333333333333333333 &&& dg.toNat / 2 ^ 96 / 2 ^ 2) = X at hsum ⊢
   have hXlt : X < 2 ^ 161 := by
-    have h1 : (dg.toNat / 79228162514264337593543950336 &&&
-      292300327466180583640736966543256603931186508595) ≤
-        292300327466180583640736966543256603931186508595 := Nat.and_le_right
-    have h2 : (292300327466180583640736966543256603931186508595 &&&
-      dg.toNat / 79228162514264337593543950336 / 4) ≤
-        292300327466180583640736966543256603931186508595 := Nat.and_le_left
+    have h1 : (dg.toNat / 2 ^ 96 &&& 0x3333333333333333333333333333333333333333) ≤
+        0x3333333333333333333333333333333333333333 := Nat.and_le_right
+    have h2 : (0x3333333333333333333333333333333333333333 &&& dg.toNat / 2 ^ 96 / 2 ^ 2) ≤
+        0x3333333333333333333333333333333333333333 := Nat.and_le_left
     omega
-  rw [Nat.mod_eq_of_lt (by omega : X < 115792089237316195423570985008687907853269984665640564039457584007913129639936),
-    Nat.mod_eq_of_lt (by omega : X / 16 + X < 115792089237316195423570985008687907853269984665640564039457584007913129639936),
-    hsum]
+  rw [Nat.mod_eq_of_lt (by omega : X < 2 ^ 256),
+    Nat.mod_eq_of_lt (by omega : X / 2 ^ 4 + X < 2 ^ 256), hsum]
   constructor <;> intro h <;> [exact h.symm; exact h.symm]
 
 /-! ## The chains -/
@@ -81,7 +87,8 @@ include hP he
 
 /-- One hash of the code is the tweakable hash of the scheme at the position `k`. -/
 theorem stepWord_take {k i : Nat} (hk : k < 3) (hi : i < 256) (v : U256) :
-    (wordBytes (stepWord (chainW0 PW EW) (posWord k EW) (BitVec.ofNat 256 i) v)).data.toList.take 20 =
+    (wordBytes (stepWord (chainW0 PW EW) (posWord k EW) (BitVec.ofNat 256 i) v)).data.toList.take
+      20 =
       run (Spec.th ((wordBytes PW).data.toList.take 20) (Spec.adrs Spec.CHAIN EW.toNat i k)
         ((wordBytes v).data.toList.take 20)) :=
   (run_th_keccak (chainInput_toList hP he hk hi v)).symm
@@ -146,7 +153,8 @@ theorem run_wotsPkFromSig (hP : (PW message).toNat % 2 ^ 96 = 0)
       else none := by
   simp only [word, ← wordBytes_loadWord_toList]
   -- The digits are those of the digest that the code hashes.
-  have hdig := run_digits (dg := callDigest message) (P := (wordBytes (PW message)).data.toList.take 20)
+  have hdig := run_digits (dg := callDigest message)
+    (P := (wordBytes (PW message)).data.toList.take 20)
     (root := (wordBytes (ROOT message)).data.toList.take 20) (e := (EW message).toNat)
     (m := (wordBytes (loadWord message.data 100 32)).data.toList ++
       (wordBytes (M1 message)).data.toList.take 8)
@@ -176,7 +184,8 @@ theorem run_wotsPkFromSig (hP : (PW message).toNat % 2 ^ 96 = 0)
       simp only [Function.comp, List.getD_eq_getElem?_getD, List.getElem?_map,
         List.getElem?_range hi, Option.map_some, Option.getD_some]
       simp only [endWord]
-      rw [chainWord_take hP he (i := i) (by omega) (by unfold digitAt; exact Nat.mod_lt _ (by decide))]
+      rw [chainWord_take hP he (i := i) (by omega)
+        (by unfold digitAt; exact Nat.mod_lt _ (by decide))]
       simp only [wordBytes_loadWord_toList, take_bufferRead _ _ (show 20 ≤ 32 by omega)]
     rw [hch, zipIdx_map_range, hends, ← ends_toList,
       run_th_keccak (B := leafBytes message ++ ends message (chainW0 (PW message) (EW message))

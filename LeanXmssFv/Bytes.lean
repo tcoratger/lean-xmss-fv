@@ -87,21 +87,6 @@ theorem drop_be {n k : Nat} (x : Nat) (h : k ≤ n) :
   rw [show n = k + (n - k) by omega, be_add, List.drop_left' (length_be _ _),
     Nat.add_sub_cancel_left]
 
-/-- The bytes of an OR are the ORs of the bytes. -/
-theorem be_or (n x y : Nat) :
-    Spec.be n (x ||| y) = List.zipWith (· ||| ·) (Spec.be n x) (Spec.be n y) := by
-  unfold Spec.be
-  rw [List.zipWith_map, List.zipWith_self]
-  apply List.map_congr_left
-  intro i _
-  apply UInt8.toNat_inj.mp
-  simp only [UInt8.toNat_or, Nat.toUInt8_eq, UInt8.toNat_ofNat']
-  apply Nat.eq_of_testBit_eq
-  intro j
-  rw [show (256 : Nat) ^ i = 2 ^ (8 * i) by rw [Nat.pow_mul]]
-  simp only [Nat.testBit_mod_two_pow, Nat.testBit_div_two_pow, Nat.testBit_or]
-  cases decide (j < 8) <;> simp
-
 /-! ## Bytes of words -/
 
 /-- The bytes of a word are the scheme's big-endian bytes of its number. -/

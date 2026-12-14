@@ -8,7 +8,7 @@ public import Mathlib.Data.Nat.Bitwise
 
 - A number holds digits in lanes of `w` bits, the first digit lowest.
 - A product by the number whose lanes are all 1 sums the lanes into its top lane.
-- The code sums the 40 digits of a word this way.
+- The code sums the 80 digits of 2 bits of the digest this way.
 -/
 
 @[expose] public section
@@ -91,6 +91,7 @@ def prefixSums : List Nat → List Nat
 /-- The number whose `n` lanes hold 1. -/
 def ones (w n : Nat) : Nat := lanes w (List.replicate n 1)
 
+/-- The prefix sums of a list are as many as its elements. -/
 theorem length_prefixSums : ∀ C : List Nat, (prefixSums C).length = C.length
   | [] => rfl
   | c :: C => by simp [prefixSums, length_prefixSums C]
@@ -220,6 +221,7 @@ theorem lanes_mul_ones_top {w : Nat} {C : List Nat} (hC : C ≠ []) (hs : C.sum 
 /-- Lane `k` of `w` bits of a number. -/
 def lane (w k x : Nat) : Nat := x / 2 ^ (w * k) % 2 ^ w
 
+/-- A lane of `w` bits is below `2 ^ w`. -/
 theorem lane_lt (w k x : Nat) : lane w k x < 2 ^ w := Nat.mod_lt _ (Nat.two_pow_pos w)
 
 /-- AND acts lane by lane. -/
@@ -282,12 +284,15 @@ def M4 : Nat := 0x0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f
 /-- The ones of 20 bytes. -/
 def K : Nat := 0x0101010101010101010101010101010101010101
 
+/-- The lanes of 2 bits of the mask of the low 2 bits of each nibble. -/
 theorem lane_M2 : ∀ j < 80, lane 2 j M2 = if j % 2 = 0 then 3 else 0 := by
   unfold lane M2; decide
 
+/-- The lanes of 4 bits of the mask of the low nibble of each byte. -/
 theorem lane_M4 : ∀ j < 40, lane 4 j M4 = if j % 2 = 0 then 15 else 0 := by
   unfold lane M4; decide
 
+/-- The ones of 20 bytes are the ones of 20 lanes of 8 bits. -/
 theorem K_eq : K = ones 8 20 := by
   unfold K ones; decide
 
@@ -295,8 +300,10 @@ theorem K_eq : K = ones 8 20 := by
 theorem and_ones {x w : Nat} (h : x < 2 ^ w) : x &&& (2 ^ w - 1) = x := by
   rw [Nat.and_two_pow_sub_one_eq_mod, Nat.mod_eq_of_lt h]
 
+/-- AND with 3 keeps a digit below 4. -/
 theorem and_3 {x : Nat} (h : x < 4) : x &&& 3 = x := and_ones (w := 2) h
 
+/-- AND with 15 keeps a digit below 16. -/
 theorem and_15 {x : Nat} (h : x < 16) : x &&& 15 = x := and_ones (w := 4) h
 
 /-- **The digit sum of the code.** Its SWAR steps sum the 80 top digits of 2 bits of `a`. -/

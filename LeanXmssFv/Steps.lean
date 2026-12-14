@@ -21,7 +21,6 @@ open EthLib.Base (Fork U256)
 open EthLib.Execution.Evm
 open EthLib.Execution.Evm.Logic
 open GasCosts
-open NatCode (natByte)
 
 /-! ## Jump destinations -/
 
@@ -39,66 +38,6 @@ theorem valid_dest {d : Nat} (h : d ∈ CODE_DESTS) :
     isValidJumpDest (validJumpDestinations CODE) d = true := by
   rw [CODE, NatCode.isValidJumpDest_ofNat_iff, jumpDests_code]
   exact h
-
-/-! ## Blocks of the code at any position -/
-
-/-- The code holds `bytes` from `pc`. -/
-def CodeAt (pc : Nat) (bytes : List UInt8) : Prop :=
-  pc + bytes.length ≤ CODE_SIZE ∧
-    ∀ i < bytes.length, natByte CODE_NUMBER CODE_SIZE (pc + i) = bytes.getD i 0
-
-instance (pc : Nat) (bytes : List UInt8) : Decidable (CodeAt pc bytes) := by
-  unfold CodeAt; infer_instance
-
-namespace CodeAt
-
-variable {pc k n : Nat} {bytes : List UInt8}
-
-/-- The size of the code. -/
-theorem size_code : CODE.size = CODE_SIZE := NatCode.size_ofNat _ _
-
-/-- A position of the block lies inside the code. -/
-theorem lt (h : CodeAt pc bytes) (hk : k < bytes.length) : pc + k < CODE.size := by
-  rw [size_code]; have := h.1; omega
-
-/-- The code holds the byte of the block at each of its positions. -/
-theorem get (h : CodeAt pc bytes) (hk : k < bytes.length) (hl : pc + k < CODE.size) :
-    CODE[pc + k] = bytes.getD k 0 := by
-  exact (NatCode.getElem_ofNat _ _ _ _).trans (h.2 k hk)
-
-/-- The data of a PUSH of the block is the number of its bytes in the block. -/
-theorem push (h : CodeAt pc bytes) (hk : k + n < bytes.length) :
-    pushData CODE (pc + k) n =
-      BitVec.ofNat 256 (EthLib.Base.ByteOrder.ofBE
-        ((List.range n).map fun j => bytes.getD (k + 1 + j) 0)) := by
-  unfold pushData
-  rw [bufferRead_eq]
-  refine congrArg (fun l => BitVec.ofNat 256 (EthLib.Base.ByteOrder.ofBE l)) ?_
-  refine List.map_congr_left fun j hj => ?_
-  rw [List.mem_range] at hj
-  refine (NatCode.byteAtOrZero_ofNat _ _ _).trans ?_
-  rw [show pc + k + 1 + j = pc + (k + 1 + j) by omega]
-  exact h.2 _ (by omega)
-
-/-- A block of two parts holds its first part. -/
-theorem left {more : List UInt8} (h : CodeAt pc (bytes ++ more)) : CodeAt pc bytes := by
-  refine ⟨by have := h.1; simp at this; omega, fun i hi => ?_⟩
-  have := h.2 i (by simp; omega)
-  rwa [List.getD_eq_getElem?_getD, List.getElem?_append_left hi,
-    ← List.getD_eq_getElem?_getD] at this
-
-/-- A block of two parts holds its second part after the first. -/
-theorem right {more : List UInt8} (h : CodeAt pc (bytes ++ more)) :
-    CodeAt (pc + bytes.length) more := by
-  refine ⟨by have := h.1; simp at this; omega, fun i hi => ?_⟩
-  have := h.2 (bytes.length + i) (by simp; omega)
-  rwa [List.getD_eq_getElem?_getD, List.getElem?_append_right (by omega), Nat.add_sub_cancel_left,
-    ← List.getD_eq_getElem?_getD, ← Nat.add_assoc] at this
-
-/-- A block at a position equal to another is at that position. -/
-theorem of_pc {pc' : Nat} (h : CodeAt pc bytes) (e : pc = pc') : CodeAt pc' bytes := e ▸ h
-
-end CodeAt
 
 /-! ## Writes that fit in memory -/
 
@@ -168,12 +107,6 @@ theorem flatMap_outside {F : List (Nat × ByteArray)} {s l : Nat}
   | cons f F ih =>
     rw [List.flatMap_cons, ih fun g hg => h g (List.mem_cons_of_mem _ hg)]
     simp [outside, h f List.mem_cons_self]
-
-/-- A fact apart from a range is apart from a smaller range in it. -/
-theorem Apart.mono {s l s' l' : Nat} {f : Nat × ByteArray} (h : Apart s l f = true)
-    (h1 : s ≤ s') (h2 : s' + l' ≤ s + l) : Apart s' l' f = true := by
-  simp only [Apart, Bool.or_eq_true, decide_eq_true_eq] at h ⊢
-  omega
 
 /-- A frame of some size knows that no bytes lie at a position within it. -/
 theorem known_addEmpty {code : ByteArray} {pc : Nat} {stack : List U256} {size : Nat}
@@ -270,15 +203,11 @@ macro_rules
 /-- One step over frames that know ranges of memory, then the rewrite rules `ls`.
 
 - A write that fits in memory keeps its size, bounded by linear arithmetic.
-- With `at`, the step is in a block at any position, whose bytes `ls` also gives.
-- Without it, the step is at a known position of the code, and may be a jump. -/
-syntax "sp_stepK" (" at")? (" [" simpLemma,* "]")? : tactic
+- The step is at a known position of the code, and may be a jump. -/
+syntax "sp_stepK" (" [" simpLemma,* "]")? : tactic
 
 macro_rules
   | `(tactic| sp_stepK) => `(tactic| sp_stepK [])
-  | `(tactic| sp_stepK at [$ls,*]) => `(tactic| ((first
-      | sp_write [$ls,*]
-      | evm_stepK [$ls,*]) <;> evm_tidyK <;> (try simp only [$ls,*])))
   | `(tactic| sp_stepK [$ls,*]) => `(tactic| ((first
       | (refine' Triple.seq (Known.of_at fun _ => ?step) ?next
          case step => (sp_jump [$ls,*]) <;> exact Triple.of_imp fun _ h => h)

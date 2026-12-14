@@ -34,10 +34,8 @@ theorem toChains {dg e P : U256} {gas : Nat} (hgas : GROWTH_GAS ≤ gas) :
     Hoare fork (Known CODE message 0x13b [0, 0, dg, e, P] 0x140
         [(0xf0, wordBytes (bitwiseOr 65536#256 (chainW0 P e))), (0x110, wordBytes (eLo e)),
           (0xc0, wordBytes (eLo e)), (0xa0, wordBytes (chainW0 P e)),
-          (0x70, wordBytes (bitwiseOr 95780971304118053647396689196894323976171195136475136#256
-            (eLo e))), (0x50, wordBytes (chainW0 P e)),
-          (0x20, wordBytes (bitwiseOr 191561942608236107294793378393788647952342390272950272#256
-            (eLo e))), (0, wordBytes (chainW0 P e))]
+          (0x70, wordBytes (posWord 1 e)), (0x50, wordBytes (chainW0 P e)),
+          (0x20, wordBytes (posWord 2 e)), (0, wordBytes (chainW0 P e))]
         gas state substate returnData)
       (Grown CODE message 0x13b [0, 0, dg, e, P] 0x140 CHAIN_TOP
         (chainFacts (chainW0 P e) e (wordBytes (bitwiseOr 65536#256 (chainW0 P e)) ++
@@ -49,10 +47,6 @@ theorem toChains {dg e P : U256} {gas : Nat} (hgas : GROWTH_GAS ≤ gas) :
     unfold GROWTH_GAS at hgas ⊢
     omega
   -- Each buffer: its word 0, then the first 5 bytes of word 1, and the 4 bytes after the index.
-  have hw1 : (BitVec.ofNat 256 (1 * 2 ^ 176) : U256) =
-      95780971304118053647396689196894323976171195136475136#256 := rfl
-  have hw2 : (BitVec.ofNat 256 (2 * 2 ^ 176) : U256) =
-      191561942608236107294793378393788647952342390272950272#256 := rfl
   have r1 := h.read (start := 0xc0) (offset := 0) (length := 5) (bytes := wordBytes (eLo e))
     (by simp)
     (by rw [size_wordBytes]; omega)
@@ -60,16 +54,16 @@ theorem toChains {dg e P : U256} {gas : Nat} (hgas : GROWTH_GAS ≤ gas) :
     (by simp)
     (by rw [size_wordBytes]; omega)
   have r3 := r2.read (start := 0x70) (offset := 0) (length := 5)
-    (bytes := wordBytes (bitwiseOr 95780971304118053647396689196894323976171195136475136#256 (eLo e))) (by simp)
+    (bytes := wordBytes (posWord 1 e)) (by simp)
     (by rw [size_wordBytes]; omega)
   have r4 := r3.read (start := 0x70) (offset := 6) (length := 4)
-    (bytes := wordBytes (bitwiseOr 95780971304118053647396689196894323976171195136475136#256 (eLo e))) (by simp)
+    (bytes := wordBytes (posWord 1 e)) (by simp)
     (by rw [size_wordBytes]; omega)
   have r5 := r4.read (start := 0x20) (offset := 0) (length := 5)
-    (bytes := wordBytes (bitwiseOr 191561942608236107294793378393788647952342390272950272#256 (eLo e))) (by simp)
+    (bytes := wordBytes (posWord 2 e)) (by simp)
     (by rw [size_wordBytes]; omega)
   have r6 := r5.read (start := 0x20) (offset := 6) (length := 4)
-    (bytes := wordBytes (bitwiseOr 191561942608236107294793378393788647952342390272950272#256 (eLo e))) (by simp)
+    (bytes := wordBytes (posWord 2 e)) (by simp)
     (by rw [size_wordBytes]; omega)
   have r7 := r6.read (start := 0x110) (offset := 0) (length := 10) (bytes := wordBytes (eLo e))
     (by simp)
@@ -77,12 +71,10 @@ theorem toChains {dg e P : U256} {gas : Nat} (hgas : GROWTH_GAS ≤ gas) :
   have j1 := r7.join (start := 0xa0) (first := wordBytes (chainW0 P e))
     (second := memoryReadBytes (wordBytes (eLo e)) 0 5) (by simp) (by simp [size_wordBytes])
   have j2 := j1.join (start := 0x50) (first := wordBytes (chainW0 P e))
-    (second := memoryReadBytes (wordBytes (bitwiseOr
-      95780971304118053647396689196894323976171195136475136#256 (eLo e))) 0 5)
+    (second := memoryReadBytes (wordBytes (posWord 1 e)) 0 5)
     (by simp) (by simp [size_wordBytes])
   have j3 := j2.join (start := 0) (first := wordBytes (chainW0 P e))
-    (second := memoryReadBytes (wordBytes (bitwiseOr
-      191561942608236107294793378393788647952342390272950272#256 (eLo e))) 0 5)
+    (second := memoryReadBytes (wordBytes (posWord 2 e)) 0 5)
     (by simp) (by simp [size_wordBytes])
   have j4 := j3.join (start := 0xf0) (first := wordBytes (bitwiseOr 65536#256 (chainW0 P e)))
     (second := memoryReadBytes (wordBytes (eLo e)) 0 10) (by simp) (by simp [size_wordBytes])
@@ -90,7 +82,6 @@ theorem toChains {dg e P : U256} {gas : Nat} (hgas : GROWTH_GAS ≤ gas) :
   refine j5.mono fun f hf => ?_
   simp only [chainFacts, headBytes, tailBytes, posWord_zero, ends, List.mem_cons,
     List.not_mem_nil, or_false] at hf ⊢
-  simp only [posWord, hw1, hw2] at hf ⊢
   rcases hf with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> simp
 
 /-- From 0x28c, the code hashes the one-time key, climbs the 32 levels and answers. -/

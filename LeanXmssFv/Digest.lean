@@ -23,9 +23,9 @@ open EthLib.Execution.Blocks.SystemContract (Answer)
 variable {fork : Fork} {message : Message fork} {state : TransactionState} {substate : Substate}
   {returnData : ByteArray} {gas : Nat}
 
-/-- The word stored at 0x3c: its first 20 bytes are the frame, 0x00 and 18 then the context. -/
+/-- The word stored at 0x3c: its first 20 bytes are the frame, 0x00 and 18, then the context. -/
 abbrev FRAMEW : U256 :=
-  32551368986763244140396013343906611626341888634289011867852760835501850624#256
+  0x126c65616e584d53533a683332773454313630000000000000000000000000#256
 
 /-- The 124 bytes of the digest: `R`, `P`, the root, the frame, `m0`, `m1` and the leaf index. -/
 def preimage (R P root m0 me : U256) : ByteArray :=
@@ -48,14 +48,14 @@ theorem digest (hfork : .shapella ≤ fork) {m1 e P root : U256} (hgas : 151 ≤
 
 /-- The digit sum less 160, as the code computes it from the digest: zero on a valid sum. -/
 abbrev gapWord (d : U256) : U256 :=
-  bitwiseXor 160#256 (getByte 12#256 (mul 5731378969925109483151705226338364782964441345#256
-    (bitwiseAnd 85970684548876642247275578395075471744466620175#256
+  bitwiseXor 160#256 (getByte 12#256 (mul 0x101010101010101010101010101010101010101#256
+    (bitwiseAnd 0xf0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f#256
       (add (bitwiseShr 4#256
-        (add (bitwiseAnd (bitwiseShr 96#256 d) 292300327466180583640736966543256603931186508595#256)
-          (bitwiseAnd 292300327466180583640736966543256603931186508595#256
+        (add (bitwiseAnd (bitwiseShr 96#256 d) 0x3333333333333333333333333333333333333333#256)
+          (bitwiseAnd 0x3333333333333333333333333333333333333333#256
             (bitwiseShr 2#256 (bitwiseShr 96#256 d)))))
-      (add (bitwiseAnd (bitwiseShr 96#256 d) 292300327466180583640736966543256603931186508595#256)
-        (bitwiseAnd 292300327466180583640736966543256603931186508595#256
+      (add (bitwiseAnd (bitwiseShr 96#256 d) 0x3333333333333333333333333333333333333333#256)
+        (bitwiseAnd 0x3333333333333333333333333333333333333333#256
           (bitwiseShr 2#256 (bitwiseShr 96#256 d))))))))
 
 /-- From 0xa3, the code computes the gap of the digest. -/
@@ -66,15 +66,14 @@ theorem codeword (hfork : .shapella ≤ fork) {d e P : U256} (hgas : 77 ≤ gas)
   iterate 25 sp_stepK
   exact Triple.of_imp fun _ h => h
 
+/-- From 0x100, the code writes words 0 and 1 of the three buffers and of the key input. -/
 theorem setup (hfork : .shapella ≤ fork) {d e P : U256} (hgas : 138 ≤ gas) :
     Hoare fork (Known CODE message 0x100 [d, e, P] 0xa0 [] gas state substate returnData)
       (Known CODE message 0x13b [0, 0, d, e, P] 0x140
         [(0xf0, wordBytes (bitwiseOr 65536#256 (chainW0 P e))), (0x110, wordBytes (eLo e)),
           (0xc0, wordBytes (eLo e)), (0xa0, wordBytes (chainW0 P e)),
-          (0x70, wordBytes (bitwiseOr 95780971304118053647396689196894323976171195136475136#256
-            (eLo e))), (0x50, wordBytes (chainW0 P e)),
-          (0x20, wordBytes (bitwiseOr 191561942608236107294793378393788647952342390272950272#256
-            (eLo e))), (0, wordBytes (chainW0 P e))]
+          (0x70, wordBytes (posWord 1 e)), (0x50, wordBytes (chainW0 P e)),
+          (0x20, wordBytes (posWord 2 e)), (0, wordBytes (chainW0 P e))]
         (gas - 138) state substate returnData) := by
   iterate 10 sp_stepK
   iterate 10 sp_stepK

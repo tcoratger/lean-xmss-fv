@@ -7,12 +7,11 @@ import all Batteries.Data.List.Basic
 # Lists in chunks
 
 - A list of `c * n` elements, in chunks of `n`, is its `c` slices in order.
-- The lemmas copy those of lean-xmss (`Proof/Spec/BridgeKeygen.lean`), not built here.
+- The lemmas copy those of lean-xmss (`Proof/Spec/Lists.lean`), which this build does not import.
 -/
 
 @[expose] public section
 
-set_option backward.isDefEq.respectTransparency false
 
 namespace LeanXmssFv
 

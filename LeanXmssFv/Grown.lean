@@ -34,19 +34,6 @@ def Grown (code : ByteArray) (message : Message fork) (pc : Nat) (stack : List U
     budget + memoryGasCost (max size top) ≤ gas + memoryGasCost size ∧
     Known code message pc stack size facts gas state substate returnData evm
 
-/-- A known frame is a grown frame, when its gas pays the budget and the growth to `top`. -/
-theorem Grown.of_known {evm : Evm fork Nat} {size gas : Nat}
-    (h : Known code message pc stack size facts gas state substate returnData evm)
-    (hlo : lo ≤ size) (hgas : budget + memoryGasCost top ≤ gas) :
-    Grown code message pc stack lo top facts budget state substate returnData evm := by
-  refine ⟨size, gas, hlo, ?_, h⟩
-  rcases Nat.le_total size top with hs | hs
-  · rw [Nat.max_eq_right hs]
-    omega
-  · rw [Nat.max_eq_left hs]
-    have := memoryGasCost_mono (Nat.zero_le top)
-    omega
-
 /-- A grown frame is a known frame of size at least `lo` with at least the budget of gas. -/
 theorem Grown.known {evm : Evm fork Nat}
     (h : Grown code message pc stack lo top facts budget state substate returnData evm) :
@@ -55,14 +42,6 @@ theorem Grown.known {evm : Evm fork Nat}
   obtain ⟨size, gas, hlo, hb, hk⟩ := h
   have := memoryGasCost_mono (Nat.le_max_left size top)
   exact ⟨size, gas, hlo, by omega, hk⟩
-
-/-- A grown frame may forget facts, lower its bound of size, and lower its budget. -/
-theorem Grown.weaken {evm : Evm fork Nat} {lo' budget' : Nat}
-    (h : Grown code message pc stack lo top facts budget state substate returnData evm)
-    (sub : ∀ fact ∈ facts', fact ∈ facts) (hlo : lo' ≤ lo) (hb : budget' ≤ budget) :
-    Grown code message pc stack lo' top facts' budget' state substate returnData evm := by
-  obtain ⟨size, gas, hl, hg, hk⟩ := h
-  exact ⟨size, gas, by omega, by omega, hk.mono sub⟩
 
 /-- A rule over known frames from `lo` that keeps the size pays its cost from the budget. -/
 theorem Grown.lift {cost : Nat}
@@ -77,21 +56,6 @@ theorem Grown.lift {cost : Nat}
   have := memoryGasCost_mono (Nat.le_max_left size top)
   obtain ⟨after, hr, ha⟩ := h size gas hlo (by omega) evm hk
   exact ⟨after, hr, size, gas - cost, hlo, by omega, ha⟩
-
-/-- A rule over known frames from `lo` that keeps the size and names a word pays from the budget. -/
-theorem Grown.liftEx {cost : Nat} {Q : U256 → Prop}
-    (h : ∀ size gas, lo ≤ size → cost ≤ gas →
-      Hoare fork (Known code message pc stack size facts gas state substate returnData)
-        (fun evm => ∃ r, Q r ∧ Known code message pc' (r :: stack') size facts' (gas - cost)
-          state substate returnData evm))
-    (hc : cost ≤ budget) :
-    Hoare fork (Grown code message pc stack lo top facts budget state substate returnData)
-      (fun evm => ∃ r, Q r ∧ Grown code message pc' (r :: stack') lo top facts' (budget - cost)
-        state substate returnData evm) := by
-  rintro evm ⟨size, gas, hlo, hb, hk⟩
-  have := memoryGasCost_mono (Nat.le_max_left size top)
-  obtain ⟨after, hr, r, hq, ha⟩ := h size gas hlo (by omega) evm hk
-  exact ⟨after, hr, r, hq, size, gas - cost, hlo, by omega, ha⟩
 
 /-- MSTORE below `top` pays 3 from the budget, whether memory grows or not. -/
 theorem Grown.mstore {start value : U256} {rest : List U256} (hlt : pc < code.size)

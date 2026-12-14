@@ -125,8 +125,8 @@ theorem checkSize (hn : message.data.size < 2 ^ 64) :
 theorem checkSelector :
     bitwiseXor 2029900644#256 (bitwiseShr 224#256 (loadWord message.data 0 32)) = 0 ↔
       Spec.toNat (bufferRead message.data 0 4) = SELECTOR := by
-  rw [xor_eq_zero, toNat_selector, SELECTOR, show (2029900644#256 : U256).toNat = 2029900644 from rfl,
-    eq_comm]
+  rw [xor_eq_zero, toNat_selector, SELECTOR,
+    show (2029900644#256 : U256).toNat = 2029900644 from rfl, eq_comm]
 
 /-- The check of the padding and of the offset of `sig`, in one word. -/
 theorem checkHead (data : ByteArray) :

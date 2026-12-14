@@ -232,8 +232,8 @@ theorem dispatch (hfork : .shapella ≤ fork) (hn : message.data.size < 2 ^ 64)
   by_cases h3 : leanXMSS.Spec.toNat (bufferRead message.data 0 4) = SELECTOR
   swap
   · rw [hnone (Or.inl (by rw [decode, ite_eq_right (fun h => h3 h.2.1)]))]
-    exact checkFails hfork (Or.inr (Or.inr (Or.inl rfl))) (fun h => h3 (checkSelector.mp h)) (by simp)
-      (by omega)
+    exact checkFails hfork (Or.inr (Or.inr (Or.inl rfl))) (fun h => h3 (checkSelector.mp h))
+      (by simp) (by omega)
   refine Spec.seq (checkPasses (Or.inr (Or.inr (Or.inl rfl))) (checkSelector.mpr h3) (by omega)) ?_
   refine Spec.seq (segD hfork (by omega)) ?_
   -- Check 4: the padding of the root, `P`, the leaf index and `m1`, and the offset of `sig`.
