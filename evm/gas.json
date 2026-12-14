@@ -1,0 +1,76 @@
+{
+ "forge": "1.9.0",
+ "solc": "0.8.39",
+ "geas": "v0.3.3",
+ "evm_version": "prague",
+ "verifier": "LeanXmss",
+ "n": 20,
+ "height": 32,
+ "wots": [
+  80,
+  4,
+  160
+ ],
+ "signature_bytes": 2260,
+ "calldata_bytes": 2500,
+ "runtime_bytes": 761,
+ "initcode_bytes": 771,
+ "hash_calls": 114,
+ "permutations": 126,
+ "execution_gas": 19983,
+ "execution_gas_model": {
+  "base": 21783,
+  "digit_costs": [
+   {
+    "chains": [
+     0,
+     79
+    ],
+    "costs": [
+     0,
+     0,
+     -23,
+     -45
+    ]
+   }
+  ],
+  "worst_digits": "11111111111111111111111111111111111111113333333333333333333333333333333333333333"
+ },
+ "execution_gas_of_each_vector": [
+  19792,
+  19790,
+  19749,
+  19815,
+  19725
+ ],
+ "execution_gas_sample": {
+  "signatures": 1024,
+  "least": 19614,
+  "mean": 19760,
+  "largest": 19900
+ },
+ "execution_gas_rejected": {
+  "randomizers": 65536,
+  "least_digit_sum": 80,
+  "at_the_least_digit_sum": 606,
+  "at_the_root": 19725
+ },
+ "main_eas_sha256": "06acda2adbf94c251d8ae7caa829e46ccae99889748444601973864a1be4f259",
+ "ctor_eas_sha256": "a6a8c6319f72bab6dca9d91447e65a50d58850700a14655233c215f71658a139",
+ "runtime_hex_sha256": "1040351bc6ba70500ea83a947d42e5594bc9a4ee2d64cc0984f6a672ced5aa57",
+ "initcode_hex_sha256": "c2ee9825a3b01787b18a80bddad38d9f073d82787137f2ff7583a24ca9e7fbf6",
+ "manifest_sha256": "62724047f445b01ddad7d1b46e27d343f1150c25a63a1fd9ab13de42d789f520",
+ "interface_sha256": "3f8de0e320dad772e49c315138e58656f6b2836305edf3f861f28f46e52f759d",
+ "library_sha256": "ea36198da2cb815df83f9c84470b14eec33f8efef4ea453137a94edc7ca4a782",
+ "deployer_sha256": "170b681d2f3aadfc82c9e9c7d251bd0453f3185a5859d41cdfdf4611f00e2ec2",
+ "test_sha256": "b8eb6015b16731736e592bd8561c67acc9d9295735d776e4a74c6ccfa21f0f87",
+ "gen_py_sha256": "e1eb1acc1fe1f8a3a19fc313d1f59e2874160177b95e608f4f418a1ac6c6ad5f",
+ "foundry_toml_sha256": "02c811a25e482084a46a18c43ea61a41a92e899875582779f87e583b600c9011",
+ "calldata_zero_bytes_of_each_vector": [
+  166,
+  160,
+  154,
+  159,
+  158
+ ]
+}
