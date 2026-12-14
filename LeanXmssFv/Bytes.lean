@@ -54,6 +54,39 @@ theorem ofBE_be (w x : Nat) : ofBE (Spec.be w x) = x % 256 ^ w := by
 theorem toNat_be (w x : Nat) : Spec.toNat (Spec.be w x) = x % 256 ^ w := by
   rw [specToNat_eq_ofBE, ofBE_be]
 
+/-- Bytes on `n` bytes depend only on the number modulo `256 ^ n`. -/
+theorem be_mod (n x : Nat) : Spec.be n (x % 256 ^ n) = Spec.be n x := by
+  rw [← toList_toBE_eq_be, ← toList_toBE_eq_be, EthLib.Base.ByteOrder.toBE_mod]
+
+/-- Two numbers on `n` bytes are the same bytes exactly when they agree modulo `256 ^ n`. -/
+theorem be_inj (n x y : Nat) : Spec.be n x = Spec.be n y ↔ x % 256 ^ n = y % 256 ^ n := by
+  constructor
+  · intro h
+    rw [← toNat_be, ← toNat_be, h]
+  · intro h
+    rw [← be_mod n x, h, be_mod]
+
+/-- Bytes on `a` bytes, then on `b` bytes, are the bytes of one number on `a + b` bytes. -/
+theorem be_append (a b x y : Nat) :
+    Spec.be a x ++ Spec.be b y = Spec.be (a + b) (x * 256 ^ b + y % 256 ^ b) := by
+  rw [be_add]
+  have hpos : 0 < 256 ^ b := by positivity
+  have hlt : y % 256 ^ b < 256 ^ b := Nat.mod_lt _ hpos
+  rw [Nat.add_comm, Nat.add_mul_div_right _ _ hpos, Nat.div_eq_of_lt hlt, Nat.zero_add,
+    ← be_mod b (y % 256 ^ b + x * 256 ^ b), Nat.add_mul_mod_self_right, Nat.mod_mod, be_mod]
+
+/-- The first `k` of `n` bytes are the bytes of the number without its `n - k` low bytes. -/
+theorem take_be {n k : Nat} (x : Nat) (h : k ≤ n) :
+    (Spec.be n x).take k = Spec.be k (x / 256 ^ (n - k)) := by
+  rw [show n = k + (n - k) by omega, be_add, List.take_left' (length_be _ _),
+    Nat.add_sub_cancel_left]
+
+/-- The bytes after the first `k` of `n` bytes are the `n - k` low bytes. -/
+theorem drop_be {n k : Nat} (x : Nat) (h : k ≤ n) :
+    (Spec.be n x).drop k = Spec.be (n - k) x := by
+  rw [show n = k + (n - k) by omega, be_add, List.drop_left' (length_be _ _),
+    Nat.add_sub_cancel_left]
+
 /-- The bytes of an OR are the ORs of the bytes. -/
 theorem be_or (n x y : Nat) :
     Spec.be n (x ||| y) = List.zipWith (· ||| ·) (Spec.be n x) (Spec.be n y) := by

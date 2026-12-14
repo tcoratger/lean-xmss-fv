@@ -1,6 +1,7 @@
 module
 
 public import LeanXmssFv.Dispatch
+public import LeanXmssFv.Chain
 
 /-!
 # The digest and the sum of its digits
@@ -64,12 +65,6 @@ theorem codeword (hfork : .shapella ≤ fork) {d e P : U256} (hgas : 77 ≤ gas)
         returnData) := by
   iterate 25 sp_stepK
   exact Triple.of_imp fun _ h => h
-
-/-- Word 0 of the chain buffers: `P`, then the high 16 bits of the leaf index. -/
-abbrev chainW0 (P e : U256) : U256 := bitwiseOr P (bitwiseShr 16#256 e)
-
-/-- The low 16 bits of the leaf index, in the high 2 bytes of a word. -/
-abbrev eLo (e : U256) : U256 := bitwiseShl 240#256 e
 
 theorem setup (hfork : .shapella ≤ fork) {d e P : U256} (hgas : 138 ≤ gas) :
     Hoare fork (Known CODE message 0x100 [d, e, P] 0xa0 [] gas state substate returnData)

@@ -47,4 +47,18 @@ theorem wordBytes_keccak (B : ByteArray) :
   exact congrArg (fun x => x.toArray.toList)
     (EthLib.Base.U256.toBeBytes_fromBeBytes (EthLib.Cryptography.Hash.Keccak.keccak256 B))
 
+/-- The tweakable hash, run, is the first 20 bytes of the word of KECCAK256 on its input. -/
+theorem run_th_keccak {P a x : List UInt8} {B : ByteArray} (h : B.data.toList = P ++ a ++ x) :
+    run (Spec.th P a x) = (wordBytes (keccak B)).data.toList.take 20 := by
+  rw [run_th, wordBytes_keccak, h]
+  rfl
+
+/-- Running a map over a list runs each computation in turn. -/
+theorem run_mapM {α β : Type} (f : α → Spec.Perm β) : ∀ L : List α,
+    run (L.mapM f) = L.map fun a => run (f a)
+  | [] => by simp [run_pure]
+  | a :: L => by
+    rw [List.mapM_cons, run_bind, run_bind, run_mapM f L, run_pure]
+    rfl
+
 end LeanXmssFv
