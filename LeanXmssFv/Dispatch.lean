@@ -64,7 +64,7 @@ theorem returnFalse (hfork : .shapella ≤ fork) {size : Nat} {S : List U256}
       ).consequence (fun _ h => h) fun _ h => answer_some_of_halted h
 
 /-- A check of the head that fails jumps to 0x2f5, which reverts with no output. -/
-theorem fails (hfork : .shapella ≤ fork) {pc size : Nat} {c : U256} {S : List U256}
+theorem checkFails (hfork : .shapella ≤ fork) {pc size : Nat} {c : U256} {S : List U256}
     {facts : List (Nat × ByteArray)}
     (hpc : pc = 0x04 ∨ pc = 0x0c ∨ pc = 0x1b ∨ pc = 0x4b ∨ pc = 0x56 ∨ pc = 0x60)
     (hc : c ≠ 0) (hS : S.length ≤ 16) (hgas : 15 ≤ gas) :
@@ -75,7 +75,7 @@ theorem fails (hfork : .shapella ≤ fork) {pc size : Nat} {c : U256} {S : List 
     exact revertAt hfork hS (by omega)
 
 /-- A check that passes falls through its jump. -/
-theorem passes {pc size : Nat} {c d : U256} {S : List U256} {facts : List (Nat × ByteArray)}
+theorem checkPasses {pc size : Nat} {c d : U256} {S : List U256} {facts : List (Nat × ByteArray)}
     (hpc : pc = 0x04 ∨ pc = 0x0c ∨ pc = 0x1b ∨ pc = 0x4b ∨ pc = 0x56 ∨ pc = 0x60 ∨ pc = 0x68 ∨
       pc = 0xff)
     (hc : c = 0) (hgas : 10 ≤ gas) :
@@ -217,24 +217,24 @@ theorem dispatch (hfork : .shapella ≤ fork) (hn : message.data.size < 2 ^ 64)
   by_cases h1 : message.value = 0
   swap
   · rw [hnone (Or.inr h1)]
-    exact fails hfork (Or.inl rfl) h1 (by simp) (by omega)
-  refine Spec.seq (passes (Or.inl rfl) h1 (by omega)) ?_
+    exact checkFails hfork (Or.inl rfl) h1 (by simp) (by omega)
+  refine Spec.seq (checkPasses (Or.inl rfl) h1 (by omega)) ?_
   refine Spec.seq (segB (by omega)) ?_
   -- Check 2: the calldata holds the selector and the seven words of the head.
   by_cases h2 : 4 + 7 * 32 ≤ message.data.size
   swap
   · rw [hnone (Or.inl (by rw [decode, ite_eq_right (fun h => h2 h.1)]))]
-    exact fails hfork (Or.inr (Or.inl rfl)) (fun h => h2 ((checkSize hn).mp h)) (by simp)
+    exact checkFails hfork (Or.inr (Or.inl rfl)) (fun h => h2 ((checkSize hn).mp h)) (by simp)
       (by omega)
-  refine Spec.seq (passes (Or.inr (Or.inl rfl)) ((checkSize hn).mpr h2) (by omega)) ?_
+  refine Spec.seq (checkPasses (Or.inr (Or.inl rfl)) ((checkSize hn).mpr h2) (by omega)) ?_
   refine Spec.seq (segC hfork (by omega)) ?_
   -- Check 3: the selector is that of `verify`.
   by_cases h3 : leanXMSS.Spec.toNat (bufferRead message.data 0 4) = SELECTOR
   swap
   · rw [hnone (Or.inl (by rw [decode, ite_eq_right (fun h => h3 h.2.1)]))]
-    exact fails hfork (Or.inr (Or.inr (Or.inl rfl))) (fun h => h3 (checkSelector.mp h)) (by simp)
+    exact checkFails hfork (Or.inr (Or.inr (Or.inl rfl))) (fun h => h3 (checkSelector.mp h)) (by simp)
       (by omega)
-  refine Spec.seq (passes (Or.inr (Or.inr (Or.inl rfl))) (checkSelector.mpr h3) (by omega)) ?_
+  refine Spec.seq (checkPasses (Or.inr (Or.inr (Or.inl rfl))) (checkSelector.mpr h3) (by omega)) ?_
   refine Spec.seq (segD hfork (by omega)) ?_
   -- Check 4: the padding of the root, `P`, the leaf index and `m1`, and the offset of `sig`.
   by_cases h4 : zeros ((word message.data 4).drop 20) ∧ zeros ((word message.data 36).drop 20) ∧
@@ -242,10 +242,10 @@ theorem dispatch (hfork : .shapella ≤ fork) (hn : message.data.size < 2 ^ 64)
       leanXMSS.Spec.toNat (word message.data 164) = 0xc0
   swap
   · rw [hnone (Or.inl (by rw [decode, ite_eq_right (fun h => h4 h.2.2)]))]
-    exact fails hfork (Or.inr (Or.inr (Or.inr (Or.inl rfl))))
+    exact checkFails hfork (Or.inr (Or.inr (Or.inr (Or.inl rfl))))
       (fun h => h4 ((checkHead _).mp h)) (by simp) (by omega)
   have hhead := And.intro h2 (And.intro h3 h4)
-  refine Spec.seq (passes (Or.inr (Or.inr (Or.inr (Or.inl rfl)))) ((checkHead _).mpr h4)
+  refine Spec.seq (checkPasses (Or.inr (Or.inr (Or.inr (Or.inl rfl)))) ((checkHead _).mpr h4)
     (by omega)) ?_
   refine Spec.seq (segE hfork (by omega)) ?_
   -- Check 5: the length of `sig` is below `2 ^ 64`.
@@ -256,9 +256,9 @@ theorem dispatch (hfork : .shapella ≤ fork) (hn : message.data.size < 2 ^ 64)
       rw [decode, ite_eq_left hhead]
       dsimp only
       rw [ite_eq_right (fun h => h5 (by rw [hlen]; exact h.1))]))]
-    exact fails hfork (Or.inr (Or.inr (Or.inr (Or.inr (Or.inl rfl)))))
+    exact checkFails hfork (Or.inr (Or.inr (Or.inr (Or.inr (Or.inl rfl)))))
       (fun h => h5 ((checkLength _).mp h)) (by simp) (by omega)
-  refine Spec.seq (passes (Or.inr (Or.inr (Or.inr (Or.inr (Or.inl rfl)))))
+  refine Spec.seq (checkPasses (Or.inr (Or.inr (Or.inr (Or.inr (Or.inl rfl)))))
     ((checkLength _).mpr h5) (by omega)) ?_
   refine Spec.seq (segF (by omega)) ?_
   -- Check 6: `sig` ends at or before the end of the calldata.
@@ -268,13 +268,13 @@ theorem dispatch (hfork : .shapella ≤ fork) (hn : message.data.size < 2 ^ 64)
       rw [decode, ite_eq_left hhead]
       dsimp only
       rw [ite_eq_right (fun h => h6 (by rw [hlen]; exact h.2))]))]
-    exact fails hfork (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr rfl)))))
+    exact checkFails hfork (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr rfl)))))
       (fun h => h6 ((checkEnd hn h5).mp h)) (by simp) (by omega)
   have hdec : decode message.data = some (args message) := by
     rw [decode, ite_eq_left hhead]
     dsimp only
     rw [ite_eq_left (by rw [← hlen]; exact ⟨h5, h6⟩), ← hlen]
-  refine Spec.seq (passes (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inl rfl))))))
+  refine Spec.seq (checkPasses (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inl rfl))))))
     ((checkEnd hn h5).mpr h6) (by omega)) ?_
   refine Spec.seq (segG (by omega)) ?_
   -- Check 7: `sig` has 2,260 bytes, or the answer is the word 0.
@@ -283,7 +283,7 @@ theorem dispatch (hfork : .shapella ≤ fork) (hn : message.data.size < 2 ^ 64)
   · rw [hfalse h1 hdec h7]
     exact failsFalse hfork (Or.inl ⟨rfl, rfl⟩) (fun h => h7 ((checkSig _).mp h)) (by simp)
       (by omega)
-  refine Spec.seq (passes (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inl rfl)))))))
+  refine Spec.seq (checkPasses (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inl rfl)))))))
     ((checkSig _).mpr h7) (by omega)) ?_
   rw [show gas - 5 - 10 - 11 - 10 - 20 - 10 - 105 - 10 - 18 - 10 - 17 - 10 - 9 - 10 =
     gas - (5 + 10 + 11 + 10 + 20 + 10 + 105 + 10 + 18 + 10 + 17 + 10 + 9 + 10) by omega]
