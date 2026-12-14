@@ -275,128 +275,122 @@ theorem lane_add {w n x y : Nat} (hx : x < 2 ^ (w * n)) (hy : y < 2 ^ (w * n))
 
 /-! ## The digit sum of the code -/
 
+/-- The mask of the low 2 bits of each of 40 lanes of 4 bits. -/
+def M2 : Nat := 0x3333333333333333333333333333333333333333
 /-- The mask of the low nibble of each of 20 bytes. -/
-def M1 : Nat := 0x0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f
-/-- The mask of the low byte of each of 10 lanes of 16 bits. -/
-def M2 : Nat := 0xff00ff00ff00ff00ff00ff00ff00ff00ff00ff
-/-- The ones of 10 lanes of 16 bits. -/
-def K : Nat := 0x1000100010001000100010001000100010001
+def M4 : Nat := 0x0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f
+/-- The ones of 20 bytes. -/
+def K : Nat := 0x0101010101010101010101010101010101010101
 
-theorem lane_M1 : ∀ j < 40, lane 4 j M1 = if j % 2 = 0 then 15 else 0 := by
-  unfold lane M1; decide
-
-theorem lane_M2 : ∀ b < 20, lane 8 b M2 = if b % 2 = 0 then 255 else 0 := by
+theorem lane_M2 : ∀ j < 80, lane 2 j M2 = if j % 2 = 0 then 3 else 0 := by
   unfold lane M2; decide
 
-theorem K_eq : K = ones 16 10 := by
+theorem lane_M4 : ∀ j < 40, lane 4 j M4 = if j % 2 = 0 then 15 else 0 := by
+  unfold lane M4; decide
+
+theorem K_eq : K = ones 8 20 := by
   unfold K ones; decide
 
 /-- AND with all ones of a lane keeps a digit of the lane. -/
 theorem and_ones {x w : Nat} (h : x < 2 ^ w) : x &&& (2 ^ w - 1) = x := by
   rw [Nat.and_two_pow_sub_one_eq_mod, Nat.mod_eq_of_lt h]
 
+theorem and_3 {x : Nat} (h : x < 4) : x &&& 3 = x := and_ones (w := 2) h
+
 theorem and_15 {x : Nat} (h : x < 16) : x &&& 15 = x := and_ones (w := 4) h
 
-theorem and_255 {x : Nat} (h : x < 256) : x &&& 255 = x := and_ones (w := 8) h
-
-/-- **The digit sum of the code.** Its four SWAR steps sum the 40 top digits of 4 bits of `a`. -/
+/-- **The digit sum of the code.** Its SWAR steps sum the 80 top digits of 2 bits of `a`. -/
 theorem swar_sum (a : Nat) :
-    let X := (a / 2 ^ 96 &&& M1) + (a / 2 ^ 100 &&& M1)
-    (((X &&& M2) + (X / 2 ^ 8 &&& M2)) * K % 2 ^ 256 / 2 ^ 144 % 2 ^ 16) =
-      ((List.range 40).map fun i => a / 2 ^ (256 - 4 * (i + 1)) % 16).sum := by
+    let X := (a / 2 ^ 96 &&& M2) + (M2 &&& a / 2 ^ 96 / 2 ^ 2)
+    K * (M4 &&& (X / 2 ^ 4 + X)) % 2 ^ 256 / 2 ^ 152 % 2 ^ 8 =
+      ((List.range 80).map fun i => a / 2 ^ (254 - 2 * i) % 4).sum := by
   intro X
   set t := a / 2 ^ 96 with ht
-  have h100 : a / 2 ^ 100 = t / 2 ^ 4 := by
-    rw [ht, Nat.div_div_eq_div_mul, ← Nat.pow_add]
   -- The digits of `t`, the lowest first.
-  set n : Nat → Nat := fun j => lane 4 j t with hn
-  have hn16 : ∀ j, n j < 16 := fun j => lane_lt 4 j t
-  -- The bytes of the two masked words.
-  have hA : ∀ b < 20, lane 8 b (t &&& M1) = n (2 * b) := by
+  set n : Nat → Nat := fun j => lane 2 j t with hn
+  have hn4 : ∀ j, n j < 4 := fun j => lane_lt 2 j t
+  -- The nibbles of the two masked words.
+  have hA : ∀ b < 40, lane 4 b (t &&& M2) = n (2 * b) := by
     intro b hb
-    rw [show 8 = 2 * 4 by rfl, lane_double, lane_and, lane_and, lane_M1 _ (by omega),
-      lane_M1 _ (by omega)]
+    rw [show 4 = 2 * 2 by rfl, lane_double, lane_and, lane_and, lane_M2 _ (by omega),
+      lane_M2 _ (by omega)]
     simp only [show (2 * b) % 2 = 0 by omega, show (2 * b + 1) % 2 = 1 by omega, ↓reduceIte,
       Nat.reduceEqDiff, Nat.and_zero, Nat.mul_zero, Nat.add_zero]
-    exact and_15 (hn16 _)
-  have hB : ∀ b < 20, lane 8 b (t / 2 ^ 4 &&& M1) = n (2 * b + 1) := by
+    exact and_3 (hn4 _)
+  have hB : ∀ b < 40, lane 4 b (M2 &&& t / 2 ^ 2) = n (2 * b + 1) := by
     intro b hb
-    rw [show 8 = 2 * 4 by rfl, lane_double, lane_and, lane_and, lane_shift, lane_shift,
-      lane_M1 _ (by omega), lane_M1 _ (by omega)]
+    rw [Nat.land_comm, show 4 = 2 * 2 by rfl, lane_double, lane_and, lane_and, lane_shift,
+      lane_shift, lane_M2 _ (by omega), lane_M2 _ (by omega)]
     simp only [show (2 * b) % 2 = 0 by omega, show (2 * b + 1) % 2 = 1 by omega, ↓reduceIte,
       Nat.reduceEqDiff, Nat.and_zero, Nat.mul_zero, Nat.add_zero]
-    exact and_15 (hn16 _)
-  have hM1 : M1 < 2 ^ (8 * 20) := by unfold M1; decide
-  have hM2 : M2 < 2 ^ (16 * 10) := by unfold M2; decide
-  have hX : ∀ b < 20, lane 8 b X = n (2 * b) + n (2 * b + 1) := by
+    exact and_3 (hn4 _)
+  have hM2 : M2 < 2 ^ (4 * 40) := by unfold M2; decide
+  have hX : ∀ b < 40, lane 4 b X = n (2 * b) + n (2 * b + 1) := by
     intro b hb
-    have := lane_add (n := 20) (x := t &&& M1) (y := t / 2 ^ 4 &&& M1)
-      (Nat.lt_of_le_of_lt Nat.and_le_right hM1)
-      (Nat.lt_of_le_of_lt Nat.and_le_right hM1) (fun k hk => by
-        rw [hA k hk, hB k hk]; have := hn16 (2 * k); have := hn16 (2 * k + 1); omega) hb
+    have := lane_add (n := 40) (x := t &&& M2) (y := M2 &&& t / 2 ^ 2)
+      (Nat.lt_of_le_of_lt Nat.and_le_right hM2)
+      (Nat.lt_of_le_of_lt Nat.and_le_left hM2) (fun k hk => by
+        rw [hA k hk, hB k hk]; have := hn4 (2 * k); have := hn4 (2 * k + 1); omega) hb
     rw [hA b hb, hB b hb] at this
-    simp only [X, h100]
     exact this
-  have hXlt : X < 2 ^ (8 * 20) := by
-    have h1 : (a / 2 ^ 96 &&& M1) ≤ M1 := Nat.and_le_right
-    have h2 : (a / 2 ^ 100 &&& M1) ≤ M1 := Nat.and_le_right
-    have : 2 * M1 < 2 ^ (8 * 20) := by unfold M1; decide
+  have hXlt : X < 2 ^ (4 * 40) := by
+    have h1 : (a / 2 ^ 96 &&& M2) ≤ M2 := Nat.and_le_right
+    have h2 : (M2 &&& a / 2 ^ 96 / 2 ^ 2) ≤ M2 := Nat.and_le_left
+    have : 2 * M2 < 2 ^ (4 * 40) := by unfold M2; decide
     simp only [X]
     omega
-  have hC : ∀ l < 10, lane 16 l (X &&& M2) = lane 8 (2 * l) X := by
+  -- Adding the word shifted by a nibble adds each nibble to the one below it, with no carry.
+  have hXs : X / 2 ^ 4 < 2 ^ (4 * 40) := Nat.lt_of_le_of_lt (Nat.div_le_self _ _) hXlt
+  have hS : ∀ b < 40, lane 4 b (X / 2 ^ 4 + X) = lane 4 (b + 1) X + lane 4 b X := by
+    intro b hb
+    rw [lane_add (n := 40) hXs hXlt (fun k hk => ?_) hb, lane_shift]
+    rw [lane_shift]
+    by_cases hk1 : k + 1 < 40
+    · rw [hX _ hk1, hX _ hk]
+      have := hn4 (2 * (k + 1)); have := hn4 (2 * (k + 1) + 1); have := hn4 (2 * k)
+      have := hn4 (2 * k + 1); omega
+    · have h0 : lane 4 (k + 1) X = 0 := by
+        rw [lane, Nat.div_eq_of_lt (Nat.lt_of_lt_of_le hXlt (Nat.pow_le_pow_right (by decide)
+          (by omega))), Nat.zero_mod]
+      rw [h0, hX _ hk]
+      have := hn4 (2 * k); have := hn4 (2 * k + 1); omega
+  -- The bytes of the masked sum: each holds the sum of the four digits of its byte.
+  set Y := M4 &&& (X / 2 ^ 4 + X) with hYdef
+  have hY : ∀ l < 20, lane 8 l Y = lane 4 (2 * l + 1) X + lane 4 (2 * l) X := by
     intro l hl
-    rw [show 16 = 2 * 8 by rfl, lane_double, lane_and, lane_and, lane_M2 _ (by omega),
-      lane_M2 _ (by omega)]
+    rw [hYdef, Nat.land_comm, show 8 = 2 * 4 by rfl, lane_double, lane_and, lane_and,
+      lane_M4 _ (by omega), lane_M4 _ (by omega)]
     simp only [show (2 * l) % 2 = 0 by omega, show (2 * l + 1) % 2 = 1 by omega, ↓reduceIte,
       Nat.reduceEqDiff, Nat.and_zero, Nat.mul_zero, Nat.add_zero]
-    exact and_255 (lane_lt 8 _ _)
-  have hD : ∀ l < 10, lane 16 l (X / 2 ^ 8 &&& M2) = lane 8 (2 * l + 1) X := by
-    intro l hl
-    rw [show 16 = 2 * 8 by rfl, lane_double, lane_and, lane_and, lane_shift, lane_shift,
-      lane_M2 _ (by omega), lane_M2 _ (by omega)]
-    simp only [show (2 * l) % 2 = 0 by omega, show (2 * l + 1) % 2 = 1 by omega, ↓reduceIte,
-      Nat.reduceEqDiff, Nat.and_zero, Nat.mul_zero, Nat.add_zero]
-    exact and_255 (lane_lt 8 _ _)
-  set Y := (X &&& M2) + (X / 2 ^ 8 &&& M2) with hYdef
-  have hY : ∀ l < 10, lane 16 l Y = lane 8 (2 * l) X + lane 8 (2 * l + 1) X := by
-    intro l hl
-    have := lane_add (n := 10) (x := X &&& M2) (y := X / 2 ^ 8 &&& M2)
-      (Nat.lt_of_le_of_lt Nat.and_le_right hM2)
-      (Nat.lt_of_le_of_lt Nat.and_le_right hM2) (fun k hk => by
-        rw [hC k hk, hD k hk]; have := lane_lt 8 (2 * k) X; have := lane_lt 8 (2 * k + 1) X
-        omega) hl
-    rw [hC l hl, hD l hl] at this
-    exact this
-  have hYlt : Y < 2 ^ (16 * 10) := by
-    have h1 : (X &&& M2) ≤ M2 := Nat.and_le_right
-    have h2 : (X / 2 ^ 8 &&& M2) ≤ M2 := Nat.and_le_right
-    have : 2 * M2 < 2 ^ (16 * 10) := by unfold M2; decide
-    omega
-  -- The product by the ones puts the sum of the 10 lanes of `Y` in lane 9.
-  have hmod : Y * K % 2 ^ 256 / 2 ^ 144 % 2 ^ 16 = Y * K / 2 ^ 144 % 2 ^ 16 := by
-    rw [← Nat.mod_mul_right_div_self, ← Nat.mod_mul_right_div_self (Y * K),
+    rw [hS _ (by omega)]
+    rw [and_15 (by rw [← hS _ (by omega)]; exact lane_lt 4 _ _)]
+  have hM4 : M4 < 2 ^ (8 * 20) := by unfold M4; decide
+  have hYlt : Y < 2 ^ (8 * 20) := Nat.lt_of_le_of_lt Nat.and_le_left hM4
+  -- The product by the ones puts the sum of the 20 bytes of `Y` in byte 19.
+  have hmod : K * Y % 2 ^ 256 / 2 ^ 152 % 2 ^ 8 = Y * K / 2 ^ 152 % 2 ^ 8 := by
+    rw [Nat.mul_comm K Y, ← Nat.mod_mul_right_div_self, ← Nat.mod_mul_right_div_self (Y * K),
       Nat.mod_mod_of_dvd _ (by decide)]
-  set C := (List.range 10).map fun l => lane 16 l Y with hCdef
-  have hCsum : C.sum = ((List.range 40).map n).sum := by
+  set C := (List.range 20).map fun l => lane 8 l Y with hCdef
+  have hCsum : C.sum = ((List.range 80).map n).sum := by
     simp only [hCdef, List.range_succ, List.range_zero, List.map_append, List.map_cons,
       List.map_nil, List.sum_append, List.sum_cons, List.sum_nil, List.nil_append]
     simp (disch := omega) only [hY, hX]
     ring
-  have hsum : C.sum < 2 ^ 16 := by
+  have hsum : C.sum < 2 ^ 8 := by
     rw [hCsum]
-    have : ∀ L : List Nat, ((L.map n).sum ≤ 15 * L.length) := by
+    have : ∀ L : List Nat, ((L.map n).sum ≤ 3 * L.length) := by
       intro L
       induction L with
       | nil => simp
       | cons x L ih =>
         simp only [List.map_cons, List.sum_cons, List.length_cons]
-        have := hn16 x
+        have := hn4 x
         omega
-    have := this (List.range 40)
+    have := this (List.range 80)
     simp only [List.length_range] at this
     omega
-  have htop := lanes_mul_ones_top (w := 16) (C := C) (by simp [hCdef]) hsum
-  rw [show C.length = 10 by simp [hCdef], ← eq_lanes hYlt, ← K_eq] at htop
+  have htop := lanes_mul_ones_top (w := 8) (C := C) (by simp [hCdef]) hsum
+  rw [show C.length = 20 by simp [hCdef], ← eq_lanes hYlt, ← K_eq] at htop
   rw [hmod, htop, hCsum]
   simp only [List.range_succ, List.range_zero, List.map_append, List.map_cons, List.map_nil,
     List.sum_append, List.sum_cons, List.sum_nil, List.nil_append, hn, lane, ht,

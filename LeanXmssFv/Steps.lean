@@ -123,6 +123,22 @@ theorem mstore_known_fit {start value : U256} {rest : List U256} (hlt : pc < cod
   rw [hz] at h
   simpa using h
 
+/-- MSTORE8 inside memory keeps its size and pays 3. -/
+theorem mstore8_known_fit {start value : U256} {rest : List U256} (hlt : pc < code.size)
+    (hbyte : code[pc] = 0x53) (hfit : start.toNat + 1 ≤ size) (hgas : 3 ≤ gas) :
+    Hoare fork (Known code message pc (start :: value :: rest) size facts gas state substate
+        returnData)
+      (Known code message (pc + 1) rest size
+        ((start.toNat, ⟨#[UInt8.ofNat value.toNat]⟩) :: keep start.toNat 1 facts)
+        (gas - 3) state substate returnData) := by
+  have hz : extendMemory size [(start, 1)] = ⟨0, 0⟩ := extendMemory_of_le (by simpa using hfit)
+  have h := mstore8_known (fork := fork) (code := code) (message := message) (size := size)
+    (facts := facts) (gas := gas) (state := state) (substate := substate)
+    (returnData := returnData) (start := start) (value := value) (rest := rest) hlt hbyte
+    (by rw [hz]; exact hgas)
+  rw [hz] at h
+  simpa using h
+
 /-- CALLDATACOPY of some bytes inside memory keeps its size, and pays 3 and 3 a word. -/
 theorem calldatacopy_known_fit {start offset length : U256} {rest : List U256}
     (hlt : pc < code.size) (hbyte : code[pc] = 0x37) (hz : length ≠ 0)
@@ -229,12 +245,17 @@ macro_rules
       Nat.reduceLT, Nat.reduceLeDiff, Nat.reduceEqDiff, ↓reduceIte, Option.map_some, Nat.sub_zero,
       Nat.sub_self, $ls,*]))
 
-/-- MSTORE or CALLDATACOPY inside memory, with the bytes of the code in `cs`. -/
+/-- MSTORE, MSTORE8 or CALLDATACOPY inside memory, with the bytes of the code in `cs`. -/
 syntax "sp_write" " [" simpLemma,* "]" : tactic
 
 macro_rules
   | `(tactic| sp_write [$cs,*]) => `(tactic| first
       | (refine' Triple.seq (mstore_known_fit ?lt ?op ?fit ?gas) ?next
+         case lt => evm_code [$cs,*]
+         case op => evm_code [$cs,*]
+         case fit => (simp only [BitVec.reduceToNat]; evm_omega)
+         case gas => evm_gas)
+      | (refine' Triple.seq (mstore8_known_fit ?lt ?op ?fit ?gas) ?next
          case lt => evm_code [$cs,*]
          case op => evm_code [$cs,*]
          case fit => (simp only [BitVec.reduceToNat]; evm_omega)
