@@ -9,7 +9,7 @@ The proof is about its runtime bytecode, the 761 bytes that geas v0.3.3 assemble
 The main theorem is `answers`, in `LeanXmssFv/Main.lean`.
 Its hypotheses are:
 
-- the fork is Shanghai or a later one;
+- the fork is Shanghai or a later one, with EthLib's one gas counter (from Glamsterdam, not the state gas meter of EIP-8037);
 - the calldata is shorter than `2 ^ 64` bytes;
 - the call has at least 19,883 gas.
 
@@ -40,8 +40,8 @@ The permutation of its model is answered by its own Keccak-f[1600].
 
 ## The gas
 
-One bound of 19,883 gas holds for every input.
-It counts only the gas that the code of the verifier uses.
+19,883 gas suffice for every input.
+They count only the gas that the code of the verifier uses.
 
 - Digits of the digest that do not sum to 160 return 0 before the chains.
 - A chain costs 287, 224, 138 or 53 gas at the digits 0 to 3.

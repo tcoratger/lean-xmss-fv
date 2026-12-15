@@ -6,7 +6,8 @@ public import Scheme.Spec
 /-!
 # What a call of the verifier must answer
 
-- The calldata decodes as the arguments of `verify(bytes20,bytes20,uint32,bytes32,bytes8,bytes)`.
+- The code decodes the calldata of `verify(bytes20,bytes20,uint32,bytes32,bytes8,bytes)` its own way.
+- It takes only the canonical head, with the offset `0xc0`, and ignores bytes after `sig`.
 - A call that decodes and carries no value returns whether the scheme accepts them.
 - The scheme is leanXMSS (lean-xmss, `Scheme/Spec.lean`) over Keccak-f[1600].
 -/

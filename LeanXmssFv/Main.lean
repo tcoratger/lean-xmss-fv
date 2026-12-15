@@ -20,7 +20,7 @@ open EthLib.Execution.Evm.Logic
 open EthLib.Execution.State (TransactionState)
 open EthLib.Execution.Blocks.SystemContract (Answer)
 
-/-- A sound upper bound on the gas of every call of the code: 19,883.
+/-- Gas that suffices for every call of the code to reach its answer: 19,883.
 
 It counts only the gas that the code of the verifier uses, as two parts:
 
@@ -131,12 +131,14 @@ theorem answers {fork : Fork}
 /-- Upstream's 19,983 for a warm call: this bound, and 100 for the warm `STATICCALL`. -/
 example : GAS_BOUND + 100 = 19983 := by decide
 
-/-- Upstream's 20,298 before a warm call: the least gas that forwards the bound under EIP-150. -/
-example : 20298 - 100 - (20298 - 100) / 64 = GAS_BOUND ∧
-    20297 - 100 - (20297 - 100) / 64 < GAS_BOUND := by decide
+/-- Upstream's 20,298 before a warm call: the least gas whose call forwards the bound.
 
-/-- Upstream's 22,798 before a cold call: 2,600 for the cold `STATICCALL` instead of 100. -/
-example : 22798 - 2600 - (22798 - 2600) / 64 = GAS_BOUND ∧
-    22797 - 2600 - (22797 - 2600) / 64 < GAS_BOUND := by decide
+The call asks for all gas, sends no value and grows no memory. -/
+example : (messageCallGas .pectra 0 (2 ^ 256 - 1) 20298 0 100).subCall = GAS_BOUND ∧
+    (messageCallGas .pectra 0 (2 ^ 256 - 1) 20297 0 100).subCall < GAS_BOUND := by decide
+
+/-- Upstream's 22,798 before a cold call: the same, with 2,600 for the cold access. -/
+example : (messageCallGas .pectra 0 (2 ^ 256 - 1) 22798 0 2600).subCall = GAS_BOUND ∧
+    (messageCallGas .pectra 0 (2 ^ 256 - 1) 22797 0 2600).subCall < GAS_BOUND := by decide
 
 end LeanXmssFv
