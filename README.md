@@ -2,7 +2,7 @@
 
 This repository proves in Lean 4 that the EVM verifier of leanXMSS answers exactly what the scheme accepts.
 The verifier is `evm/asm/main.eas` of [ethereum/lean-xmss](https://github.com/ethereum/lean-xmss), a program written by hand in [geas](https://github.com/fjl/geas).
-The proof is about its runtime bytecode, the 761 bytes that geas v0.3.3 assembles, so the assembler is not trusted.
+The proof is about its runtime bytecode, the 757 bytes that geas v0.3.3 assembles, so the assembler is not trusted.
 
 ## The theorem
 
@@ -11,13 +11,13 @@ Its hypotheses are:
 
 - the fork is Shanghai or a later one, with EthLib's one gas counter (from Glamsterdam, not the state gas meter of EIP-8037);
 - the calldata is shorter than `2 ^ 64` bytes;
-- the call has at least 19,883 gas.
+- the call has at least 19,874 gas.
 
 The code targets Prague, but its newest opcode is `PUSH0`, so it runs the same from Shanghai on.
 The caller, the value, the calldata, the static flag and the state are all free.
 From the first byte of the code, the call then stops, and:
 
-- it returns the ABI word 1 when the call carries no value, the calldata decodes as `verify(bytes20,bytes20,uint32,bytes32,bytes8,bytes)`, and the scheme accepts the signature;
+- it returns the ABI word 1 when the call carries no value, the calldata decodes as `verify(bytes20,bytes20,bytes32,bytes8,bytes)`, and the scheme accepts the signature;
 - it returns the ABI word 0 for every other call that decodes and carries no value;
 - it reverts with no output otherwise.
 
@@ -25,22 +25,22 @@ In every case, the state it ends with reads as the state it started from, and th
 
 The decoding of the calldata is the one that the code makes: `decode` in `LeanXmssFv/Spec.lean` states each of its checks.
 
-- The calldata holds the selector `0x78fdd364` and the seven words of the head, 228 bytes.
-- The 12 low bytes of the words of the root and of `P` are zero.
-- The 28 high bytes of the word of the leaf index are zero.
+- The calldata holds the selector `0xfa09dd53` and the six words of the head, 196 bytes.
+- The 12 low bytes of the words of `P` and of the root are zero.
 - The 24 low bytes of the word of `m1` are zero.
-- The offset word of the signature is `0xc0`.
+- The offset word of the signature is `0xa0`.
 - The length word of the signature is below `2 ^ 64`, and the signature ends inside the calldata.
 
-A signature of another length than 2,260 bytes decodes, and the scheme rejects it.
-Bytes after the signature are not read, so both the padded calls of 2,500 bytes and the calls of 2,488 bytes decode.
+A signature of another length than 2,264 bytes decodes, and the scheme rejects it.
+Bytes after the signature are not read, so both the padded calls of 2,468 bytes and the calls of 2,460 bytes decode.
 
-The scheme is `Spec.verify` of lean-xmss, on the key `root ‖ P`, the leaf index, the message `m0 ‖ m1[0..8]` and the signature.
+The scheme is `Spec.verify` of lean-xmss, on the key `P ‖ root`, the message `m0 ‖ m1[0..8]` and the signature.
+The signature starts with the leaf index, on 4 bytes, big-endian.
 The permutation of its model is answered by its own Keccak-f[1600].
 
 ## The gas
 
-19,883 gas suffice for every input.
+19,874 gas suffice for every input.
 They count only the gas that the code of the verifier uses.
 
 - Digits of the digest that do not sum to 160 return 0 before the chains.
@@ -48,9 +48,9 @@ They count only the gas that the code of the verifier uses.
 - The 80 chains of digits that sum to 160 cost at most 11,080 gas: forty digits 1 and forty digits 3.
 - The other segments of the code cost the same gas on every path that reaches them.
 
-Upstream gives 19,983 gas for a warm call: this bound and 100 for the warm `STATICCALL`.
+Upstream gives 19,974 gas for a warm call: this bound and 100 for the warm `STATICCALL`.
 Its tests subtract a call to a contract of one `STOP`, so the opcodes of the test contract do not enter the number.
-Upstream also gives 20,298 and 22,798 gas before a warm and a cold call.
+Upstream also gives 20,289 and 22,789 gas before a warm and a cold call.
 `LeanXmssFv/Main.lean` proves that these are the least amounts that forward the bound under the rule of EIP-150.
 
 The gas is EthLib's one counter.
@@ -92,10 +92,10 @@ CI assembles `evm/asm/main.eas` with geas v0.3.3, and fails if the result is not
 
 ## Versions
 
-- lean-xmss at `58a2b8647`; `evm/` and `scripts/scheme.py` are copies of its files at that commit.
+- lean-xmss at `2ec7315e0`; `evm/` and `scripts/scheme.py` are copies of its files at that commit.
 - EthLib at `9628260d5`.
 - Lean `v4.36.0`, Mathlib `fc4f59e57`, VCVio `f1e63c78` (the version that lean-xmss pins; the EVM proofs do not import VCVio).
-- geas v0.3.3: the runtime code has SHA-256 `92b31d9801a40fffcd20cf7925d99cba341fa289c098895e53491f536e614b6b`.
+- geas v0.3.3: the runtime code has SHA-256 `eaab231f547bd9866c20f94c80cb7a14da43f476ec1314a98a0ac69b6c53939b`.
 
 ## Build
 

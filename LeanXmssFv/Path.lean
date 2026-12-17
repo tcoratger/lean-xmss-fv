@@ -32,13 +32,13 @@ def nodeW (data : ByteArray) (tw0 : U256) (e : Nat) (leaf : U256) : Nat → U256
   | n + 1 => levelHash data tw0 (BitVec.ofNat 256 (n + 1)) (ecN e n) (nodeW data tw0 e leaf n)
 
 /-- Where the code is after `n` levels: at the next level, or after the loop. -/
-def levelPc (n : Nat) : Nat := if n < 32 then 0x29f else 0x2dd
+def levelPc (n : Nat) : Nat := if n < 32 then 0x29b else 0x2d9
 
 /-- **The first `n` levels** climb from the leaf to the node at height `n`. -/
 theorem levels (hfork : .shapella ≤ fork) {e : Nat} (he : e < 2 ^ 32) {leaf tw0 : U256}
     {size : Nat} (hsize : 0x140 ≤ size) :
     ∀ n, n ≤ 32 → ∀ gas, 191 * n ≤ gas →
-      Hoare fork (Known CODE message 0x29f [1#256, ecN e 0, leaf] size [(0, wordBytes tw0)] gas
+      Hoare fork (Known CODE message 0x29b [1#256, ecN e 0, leaf] size [(0, wordBytes tw0)] gas
           state substate returnData)
         (Known CODE message (levelPc n) [BitVec.ofNat 256 (n + 1), ecN e n,
           nodeW message.data tw0 e leaf n] size [(0, wordBytes tw0)] (gas - 191 * n) state substate
@@ -46,7 +46,7 @@ theorem levels (hfork : .shapella ≤ fork) {e : Nat} (he : e < 2 ^ 32) {leaf tw
   | 0, _, _, _ => Triple.of_imp fun _ h => h
   | n + 1, hn, gas, hg => by
     have ih := levels (leaf := leaf) (tw0 := tw0) hfork he hsize n (by omega) gas (by omega)
-    rw [show levelPc n = 0x29f by unfold levelPc; rw [ite_eq_left (by omega)]] at ih
+    rw [show levelPc n = 0x29b by unfold levelPc; rw [ite_eq_left (by omega)]] at ih
     refine Triple.seq ih (Triple.seq (level hfork hsize (by omega)) ?_)
     have hlv : add 1#256 (BitVec.ofNat 256 (n + 1)) = BitVec.ofNat 256 (n + 1 + 1) := by
       apply BitVec.eq_of_toNat_eq
@@ -77,12 +77,12 @@ theorem levels (hfork : .shapella ≤ fork) {e : Nat} (he : e < 2 ^ 32) {leaf tw
 
 /-- The word that the code returns: 1 when the 20 high bytes of the node and of the root agree. -/
 abbrev rootWord (data : ByteArray) (nd : U256) : U256 :=
-  isZero (bitwiseShr 96#256 (bitwiseXor (loadWord data 4 32) nd))
+  isZero (bitwiseShr 96#256 (bitwiseXor (loadWord data 36 32) nd))
 
-/-- From 0x2dd, the code compares the node with the root of the key and returns the verdict. -/
+/-- From 0x2d9, the code compares the node with the root of the key and returns the verdict. -/
 theorem finish (hfork : .shapella ≤ fork) {lv par nd : U256} {size gas : Nat}
     {facts : List (Nat × ByteArray)} (hsize : 0x140 ≤ size) (hgas : 32 ≤ gas) :
-    Spec fork (Known CODE message 0x2dd [lv, par, nd] size facts gas state substate returnData)
+    Spec fork (Known CODE message 0x2d9 [lv, par, nd] size facts gas state substate returnData)
       (fun evm => Answer state (some (rootWord message.data nd)) evm ∧
         evm.substate = substate) := by
   iterate 12 sp_stepK

@@ -2,26 +2,25 @@
 ;;;
 ;;; Scheme: 159 bits (hash values of 20 bytes), one Merkle tree of height 32,
 ;;; WOTS+C 80 chains of length 4 with target digit sum 160, 40-byte messages,
-;;; 2260-byte signatures.
+;;; 2264-byte signatures.
 ;;;
 ;;; ABI:
-;;;   verify(bytes20,bytes20,uint32,bytes32,bytes8,bytes)(bool)
+;;;   verify(bytes20,bytes20,bytes32,bytes8,bytes)(bool)
 ;;;
 ;;; Calldata layout:
-;;;   0x00..0x04  selector    .selector("verify(bytes20,bytes20,uint32,bytes32,bytes8,bytes)")
-;;;   0x04..0x24  root        20 bytes left-aligned (low 12 bytes must be zero)
-;;;   0x24..0x44  P           20 bytes left-aligned (low 12 bytes must be zero)
-;;;   0x44..0x64  e           uint32 right-aligned (high 28 bytes must be zero)
-;;;   0x64..0x84  m0          message bytes 0..31
-;;;   0x84..0xa4  m1          message bytes 32..39 left-aligned (low 24 bytes must be zero)
-;;;   0xa4..0xc4  sig offset  must be 0xc0 (signature bytes start at 0xe4)
-;;;   0xc4..0xe4  sig length  must not overflow or exceed calldatasize; != 2260 returns false
-;;;   0xe4..      sig         R (20) || 80 chain values (1600) || 32 siblings (640)
+;;;   0x00..0x04  selector    .selector("verify(bytes20,bytes20,bytes32,bytes8,bytes)")
+;;;   0x04..0x24  P           20 bytes left-aligned (low 12 bytes must be zero)
+;;;   0x24..0x44  root        20 bytes left-aligned (low 12 bytes must be zero)
+;;;   0x44..0x64  m0          message bytes 0..31
+;;;   0x64..0x84  m1          message bytes 32..39 left-aligned (low 24 bytes must be zero)
+;;;   0x84..0xa4  sig offset  must be 0xa0 (signature bytes start at 0xc4)
+;;;   0xa4..0xc4  sig length  must not overflow or exceed calldatasize; != 2264 returns false
+;;;   0xc4..      sig         e (4, big-endian) || R (20) || 80 chain values (1600) || 32 siblings (640)
 ;;;
 ;;; Invalid signatures (wrong length, off-sum codeword, or root mismatch) return
 ;;; ABI `false` (32 zero bytes). Malformed calldata or non-zero callvalue reverts.
-;;; Both standard ABI-padded calls (2500 B) and exact unpadded signature calls
-;;; (2488 B) are accepted.
+;;; Both standard ABI-padded calls (2468 B) and exact unpadded signature calls
+;;; (2460 B) are accepted.
 ;;;
 ;;; Memory layout (no zero-memory assumption; uses [0x00, 0x766)):
 ;;;   mem_x    = 0x00  digest (0x7c B), chain step leaving pos 2 (0x3e B), path nodes (0x52 B)
@@ -31,12 +30,13 @@
 
 #pragma target "prague"
 
-#define sel_verify = .selector("verify(bytes20,bytes20,uint32,bytes32,bytes8,bytes)")
+#define sel_verify = .selector("verify(bytes20,bytes20,bytes32,bytes8,bytes)")
 
-#define sig_at = 0xe4
-#define sig_bytes = 2260
-#define sig_values = 0xf8
-#define sig_siblings = 0x738
+#define sig_at = 0xc4
+#define sig_r = 0xc8
+#define sig_bytes = 2264
+#define sig_values = 0xdc
+#define sig_siblings = 0x71c
 
 #define mem_x = 0x00
 #define mem_y = 0x50
@@ -52,8 +52,8 @@
 #define leaf_type = 1 << 16
 #define tree_type = 2 << 16
 
-;;; 20-byte domain frame: 0x00 || 0x12 || "leanXMSS:h32w4T160" (shifted left by 96 bits).
-#define frame = 0x126c65616e584d53533a683332773454313630
+;;; 20-byte domain frame: 0x00 || 0x12 || "leanXMSS:160-v1" || 0^3 (shifted left by 96 bits).
+#define frame = 0x126c65616e584d53533a3136302d7631000000
 
 ;;; Codeword lane-summation masks over the top 20 bytes.
 #define mask_2bit = 0x3333333333333333333333333333333333333333
@@ -72,7 +72,7 @@
     callvalue                ; [value]
     jumpi @revert            ; []
 
-    ;; Require at least the 228-byte ABI head.
+    ;; Require at least the 196-byte ABI head.
     calldatasize             ; [cds]
     push sig_at              ; [sig_at, cds]
     gt                       ; [sig_at > cds]
@@ -87,14 +87,14 @@
     xor                      ; [diff]
     jumpi @revert            ; []
 
-    ;; Load root, P, e, m1 and check canonical zero padding + offset 0xc0 in one branch.
-    push 0x04                ; [0x04]
+    ;; Load root, P, m1 and check canonical zero padding + offset 0xa0 in one branch.
+    push 0x24                ; [0x24]
     calldataload             ; [root]
     dup1                     ; [root, root]
     push 160                 ; [160, root, root]
     shl                      ; [pad, root]
 
-    push 0x24                ; [0x24, pad, root]
+    push 0x04                ; [0x04, pad, root]
     calldataload             ; [P, pad, root]
     dup1                     ; [P, P, pad, root]
     push 160                 ; [160, P, P, pad, root]
@@ -103,49 +103,47 @@
     swap2                    ; [pad, p_pad, P, root]
     or                       ; [pad, P, root]
 
-    push 0x44                ; [0x44, pad, P, root]
-    calldataload             ; [e, pad, P, root]
-    dup1                     ; [e, e, pad, P, root]
-    push 32                  ; [32, e, e, pad, P, root]
-    shr                      ; [e_pad, e, pad, P, root]
-    swap1                    ; [e, e_pad, pad, P, root]
-    swap2                    ; [pad, e_pad, e, P, root]
-    or                       ; [pad, e, P, root]
+    push 0x64                ; [0x64, pad, P, root]
+    calldataload             ; [m1, pad, P, root]
+    dup1                     ; [m1, m1, pad, P, root]
+    push 64                  ; [64, m1, m1, pad, P, root]
+    shl                      ; [m1_pad, m1, pad, P, root]
+    swap1                    ; [m1, m1_pad, pad, P, root]
+    swap2                    ; [pad, m1_pad, m1, P, root]
+    or                       ; [pad, m1, P, root]
 
-    push 0x84                ; [0x84, pad, e, P, root]
-    calldataload             ; [m1, pad, e, P, root]
-    dup1                     ; [m1, m1, pad, e, P, root]
-    push 64                  ; [64, m1, m1, pad, e, P, root]
-    shl                      ; [m1_pad, m1, pad, e, P, root]
-    swap1                    ; [m1, m1_pad, pad, e, P, root]
-    swap2                    ; [pad, m1_pad, m1, e, P, root]
-    or                       ; [pad, m1, e, P, root]
-
-    push 0xa4                ; [0xa4, pad, m1, e, P, root]
-    calldataload             ; [off, pad, m1, e, P, root]
-    push 0xc0                ; [0xc0, off, pad, m1, e, P, root]
-    xor                      ; [off_err, pad, m1, e, P, root]
-    or                       ; [err, m1, e, P, root]
-    jumpi @revert            ; [m1, e, P, root]
+    push 0x84                ; [0x84, pad, m1, P, root]
+    calldataload             ; [off, pad, m1, P, root]
+    push 0xa0                ; [0xa0, off, pad, m1, P, root]
+    xor                      ; [off_err, pad, m1, P, root]
+    or                       ; [err, m1, P, root]
+    jumpi @revert            ; [m1, P, root]
 
     ;; Validate signature length: overflow or truncated calldata reverts; other lengths return false.
-    push 0xc4                ; [0xc4, m1, e, P, root]
-    calldataload             ; [sig_len, m1, e, P, root]
-    dup1                     ; [sig_len, sig_len, m1, e, P, root]
-    push 64                  ; [64, sig_len, sig_len, m1, e, P, root]
-    shr                      ; [sig_len>>64, sig_len, m1, e, P, root]
-    jumpi @revert            ; [sig_len, m1, e, P, root]
+    push 0xa4                ; [0xa4, m1, P, root]
+    calldataload             ; [sig_len, m1, P, root]
+    dup1                     ; [sig_len, sig_len, m1, P, root]
+    push 64                  ; [64, sig_len, sig_len, m1, P, root]
+    shr                      ; [sig_len>>64, sig_len, m1, P, root]
+    jumpi @revert            ; [sig_len, m1, P, root]
 
-    dup1                     ; [sig_len, sig_len, m1, e, P, root]
-    push sig_at              ; [sig_at, sig_len, sig_len, m1, e, P, root]
-    add                      ; [end, sig_len, m1, e, P, root]
-    calldatasize             ; [cds, end, sig_len, m1, e, P, root]
-    lt                       ; [cds < end, sig_len, m1, e, P, root]
-    jumpi @revert            ; [sig_len, m1, e, P, root]
+    dup1                     ; [sig_len, sig_len, m1, P, root]
+    push sig_at              ; [sig_at, sig_len, sig_len, m1, P, root]
+    add                      ; [end, sig_len, m1, P, root]
+    calldatasize             ; [cds, end, sig_len, m1, P, root]
+    lt                       ; [cds < end, sig_len, m1, P, root]
+    jumpi @revert            ; [sig_len, m1, P, root]
 
-    push sig_bytes           ; [sig_bytes, sig_len, m1, e, P, root]
-    xor                      ; [len_diff, m1, e, P, root]
-    jumpi @ret_false         ; [m1, e, P, root]
+    push sig_bytes           ; [sig_bytes, sig_len, m1, P, root]
+    xor                      ; [len_diff, m1, P, root]
+    jumpi @ret_false         ; [m1, P, root]
+
+    ;; The leaf index: the first 4 signature bytes, big-endian.
+    push sig_at              ; [sig_at, m1, P, root]
+    calldataload             ; [w, m1, P, root]
+    push 224                 ; [224, w, m1, P, root]
+    shr                      ; [e, m1, P, root]
+    swap1                    ; [m1, e, P, root]
 
 ;;; ----------------------------------------------------------------------------
 ;;; MESSAGE DIGEST AND CODEWORD CHECK ------------------------------------------
@@ -166,7 +164,7 @@
     push 0x70                ; [0x70, m1_e, e, P, root]
     mstore                   ; [e, P, root]
 
-    push sig_at              ; [sig_at, e, P, root]
+    push sig_r               ; [sig_r, e, P, root]
     calldataload             ; [R, e, P, root]
     push 0                   ; [0, R, e, P, root]
     mstore                   ; [e, P, root]
@@ -185,7 +183,7 @@
     push 0x3c                ; [0x3c, frame<<96, P, e]
     mstore                   ; [P, e]
 
-    push 0x64                ; [0x64, P, e]
+    push 0x44                ; [0x44, P, e]
     calldataload             ; [m0, P, e]
     push 0x50                ; [0x50, m0, P, e]
     mstore                   ; [P, e]
@@ -387,8 +385,8 @@ level:                       ; [lvl, e, node]
     pop                      ; [parent, node]
     pop                      ; [node]
 
-    ;; Compare the top 20 bytes of node with calldata root (at 0x04) branchlessly.
-    push 0x04                ; [0x04, node]
+    ;; Compare the top 20 bytes of node with calldata root (at 0x24) branchlessly.
+    push 0x24                ; [0x24, node]
     calldataload             ; [root, node]
     xor                      ; [diff]
     push 96                  ; [96, diff]

@@ -25,7 +25,7 @@ variable {fork : Fork} {message : Message fork} {state : TransactionState} {subs
 
 /-- The word stored at 0x3c: its first 20 bytes are the frame, 0x00 and 18, then the context. -/
 abbrev FRAMEW : U256 :=
-  0x126c65616e584d53533a683332773454313630000000000000000000000000#256
+  0x126c65616e584d53533a3136302d7631000000000000000000000000000000#256
 
 /-- The 124 bytes of the digest: `R`, `P`, the root, the frame, `m0`, `m1` and the leaf index. -/
 def preimage (R P root m0 me : U256) : ByteArray :=
@@ -35,13 +35,13 @@ def preimage (R P root m0 me : U256) : ByteArray :=
 
 /-- The digest of a call: the hash of its preimage. -/
 abbrev digestWord (message : Message fork) (m1 e P root : U256) : U256 :=
-  keccak (preimage (loadWord message.data 228 32) P root (loadWord message.data 100 32)
+  keccak (preimage (loadWord message.data 200 32) P root (loadWord message.data 68 32)
     (bitwiseOr (bitwiseShl 160#256 e) m1))
 
-/-- From 0x69, the code hashes the digest. -/
+/-- From 0x66, the code hashes the digest. -/
 theorem digest (hfork : .shapella ≤ fork) {m1 e P root : U256} (hgas : 151 ≤ gas) :
-    Hoare fork (Known CODE message 0x69 [m1, e, P, root] 0 [] gas state substate returnData)
-      (Known CODE message 0xa3 [digestWord message m1 e P root, e, P] 0xa0 [] (gas - 151) state
+    Hoare fork (Known CODE message 0x66 [m1, e, P, root] 0 [] gas state substate returnData)
+      (Known CODE message 0xa0 [digestWord message m1 e P root, e, P] 0xa0 [] (gas - 151) state
         substate returnData) := by
   iterate 29 sp_stepK
   exact Triple.of_imp fun _ h => h.mono (by simp)
@@ -58,18 +58,18 @@ abbrev gapWord (d : U256) : U256 :=
         (bitwiseAnd 0x3333333333333333333333333333333333333333#256
           (bitwiseShr 2#256 (bitwiseShr 96#256 d))))))))
 
-/-- From 0xa3, the code computes the gap of the digest. -/
+/-- From 0xa0, the code computes the gap of the digest. -/
 theorem codeword (hfork : .shapella ≤ fork) {d e P : U256} (hgas : 77 ≤ gas) :
-    Hoare fork (Known CODE message 0xa3 [d, e, P] 0xa0 [] gas state substate returnData)
-      (Known CODE message 0xff [0x2ed, gapWord d, d, e, P] 0xa0 [] (gas - 77) state substate
+    Hoare fork (Known CODE message 0xa0 [d, e, P] 0xa0 [] gas state substate returnData)
+      (Known CODE message 0xfc [0x2e9, gapWord d, d, e, P] 0xa0 [] (gas - 77) state substate
         returnData) := by
   iterate 25 sp_stepK
   exact Triple.of_imp fun _ h => h
 
-/-- From 0x100, the code writes words 0 and 1 of the three buffers and of the key input. -/
+/-- From 0xfd, the code writes words 0 and 1 of the three buffers and of the key input. -/
 theorem setup (hfork : .shapella ≤ fork) {d e P : U256} (hgas : 138 ≤ gas) :
-    Hoare fork (Known CODE message 0x100 [d, e, P] 0xa0 [] gas state substate returnData)
-      (Known CODE message 0x13b [0, 0, d, e, P] 0x140
+    Hoare fork (Known CODE message 0xfd [d, e, P] 0xa0 [] gas state substate returnData)
+      (Known CODE message 0x138 [0, 0, d, e, P] 0x140
         [(0xf0, wordBytes (bitwiseOr 65536#256 (chainW0 P e))), (0x110, wordBytes (eLo e)),
           (0xc0, wordBytes (eLo e)), (0xa0, wordBytes (chainW0 P e)),
           (0x70, wordBytes (posWord 1 e)), (0x50, wordBytes (chainW0 P e)),

@@ -20,7 +20,7 @@ open EthLib.Execution.Evm.Logic
 open EthLib.Execution.State (TransactionState)
 open EthLib.Execution.Blocks.SystemContract (Answer)
 
-/-- Gas that suffices for every call of the code to reach its answer: 19,883.
+/-- Gas that suffices for every call of the code to reach its answer: 19,874.
 
 It counts only the gas that the code of the verifier uses, as two parts:
 
@@ -35,7 +35,7 @@ Each part is the sum of the gas of proved segments.
 def GAS_BOUND : Nat := DISPATCH_GAS + BODY_GAS
 
 /-- The bound for every call, written out. -/
-example : GAS_BOUND = 19883 := by decide
+example : GAS_BOUND = 19874 := by decide
 
 /-- What a call returns: whether the scheme accepts, for calldata that decodes and no value.
 
@@ -47,23 +47,30 @@ def answer {fork : Fork} (message : Message fork) : Option U256 :=
 
 variable {fork : Fork} {message : Message fork}
 
-/-- A signature of another length than 2,260 bytes is not accepted. -/
-theorem accepts_of_length {c : Call} (h : c.sig.length ≠ 2260) : accepts c = false := by
-  rw [accepts, leanXMSS.Spec.verify, ite_eq_left (Or.inr (Or.inr (Or.inr (by
-    simpa [leanXMSS.Spec.SIG, leanXMSS.Spec.N, leanXMSS.Spec.V, leanXMSS.Spec.H] using h))))]
+/-- A signature of another length than 2,264 bytes is not accepted. -/
+theorem accepts_of_length {c : Call} (h : c.sig.length ≠ 2264) : accepts c = false := by
+  rw [accepts, leanXMSS.Spec.verify, ite_eq_left (Or.inr (Or.inr (by
+    simpa [leanXMSS.Spec.SIG, leanXMSS.Spec.N, leanXMSS.Spec.V, leanXMSS.Spec.H] using h)))]
   exact run_pure _
 
-/-- A call that decodes has no padding in the words of `P`, of the leaf index and of `m1`. -/
+/-- The leaf index, read from 4 bytes, is below `2 ^ 32`. -/
+theorem toNat_EW_lt : (EW message).toNat < 2 ^ 32 := by
+  rw [toNat_top4]
+  have h := EthLib.Base.ByteOrder.ofBE_lt (bufferRead message.data 196 4)
+  rw [bufferRead_length] at h
+  rw [specToNat_eq_ofBE]
+  exact h
+
+/-- A call that decodes has no padding in the words of `P` and of `m1`. -/
 theorem padding_of_decode {c : Call} (h : decode message.data = some c) :
-    (PW message).toNat % 2 ^ 96 = 0 ∧ (EW message).toNat < 2 ^ 32 ∧
-      (M1 message).toNat % 2 ^ 192 = 0 := by
+    (PW message).toNat % 2 ^ 96 = 0 ∧ (M1 message).toNat % 2 ^ 192 = 0 := by
   rw [decode] at h
   split at h
   · next hc =>
-    obtain ⟨-, -, -, hp, he, hm, -⟩ := hc
+    obtain ⟨-, -, hp, -, hm, -⟩ := hc
     simp only [word, ← wordBytes_loadWord_toList, zeros_drop _ (show 20 ≤ 32 by decide),
-      zeros_take _ (show 28 ≤ 32 by decide), zeros_drop _ (show 8 ≤ 32 by decide)] at hp he hm
-    exact ⟨hp, he, hm⟩
+      zeros_drop _ (show 8 ≤ 32 by decide)] at hp hm
+    exact ⟨hp, hm⟩
   · exact absurd h (by simp)
 
 /-- **The deployed code answers what the scheme accepts.**
@@ -100,7 +107,7 @@ theorem answers {fork : Fork}
   refine Spec.seq (Triple.of_imp fun _ h => known_of_at_empty h) ?_
   -- Phase: the dispatcher checks the value and the calldata, then goes on to the digest.
   refine dispatch hfork hdata (fun h => ?_) (fun hv hdec hl => ?_)
-    (by rw [show DISPATCH_GAS = 255 from rfl]; rw [show BODY_GAS = 19628 from rfl] at hg; omega)
+    (by rw [show DISPATCH_GAS = 246 from rfl]; rw [show BODY_GAS = 19628 from rfl] at hg; omega)
     fun hv hdec hl => ?_
   · -- A call that does not decode, or that carries value, answers nothing.
     unfold answer
@@ -116,7 +123,8 @@ theorem answers {fork : Fork}
     rw [ite_eq_left hv, accepts_of_length (by simpa [bufferRead_length] using hl)]
     rfl
   · -- A call that decodes and carries no value answers whether the scheme accepts.
-    obtain ⟨hP, he, hm⟩ := padding_of_decode hdec
+    obtain ⟨hP, hm⟩ := padding_of_decode hdec
+    have he := toNat_EW_lt (message := message)
     have hans : answer message = some (if gapWord (callDigest message) = 0 then
         rootWord message.data (nodeW message.data (treeW0 message) (EW message).toNat
           (leafWord message) 32) else 0) := by
@@ -128,17 +136,17 @@ theorem answers {fork : Fork}
     -- Phase: the body returns the verdict of the scheme.
     exact body hfork he (by omega)
 
-/-- Upstream's 19,983 for a warm call: this bound, and 100 for the warm `STATICCALL`. -/
-example : GAS_BOUND + 100 = 19983 := by decide
+/-- Upstream's 19,974 for a warm call: this bound, and 100 for the warm `STATICCALL`. -/
+example : GAS_BOUND + 100 = 19974 := by decide
 
-/-- Upstream's 20,298 before a warm call: the least gas whose call forwards the bound.
+/-- Upstream's 20,289 before a warm call: the least gas whose call forwards the bound.
 
 The call asks for all gas, sends no value and grows no memory. -/
-example : (messageCallGas .pectra 0 (2 ^ 256 - 1) 20298 0 100).subCall = GAS_BOUND ∧
-    (messageCallGas .pectra 0 (2 ^ 256 - 1) 20297 0 100).subCall < GAS_BOUND := by decide
+example : (messageCallGas .pectra 0 (2 ^ 256 - 1) 20289 0 100).subCall = GAS_BOUND ∧
+    (messageCallGas .pectra 0 (2 ^ 256 - 1) 20288 0 100).subCall < GAS_BOUND := by decide
 
-/-- Upstream's 22,798 before a cold call: the same, with 2,600 for the cold access. -/
-example : (messageCallGas .pectra 0 (2 ^ 256 - 1) 22798 0 2600).subCall = GAS_BOUND ∧
-    (messageCallGas .pectra 0 (2 ^ 256 - 1) 22797 0 2600).subCall < GAS_BOUND := by decide
+/-- Upstream's 22,789 before a cold call: the same, with 2,600 for the cold access. -/
+example : (messageCallGas .pectra 0 (2 ^ 256 - 1) 22789 0 2600).subCall = GAS_BOUND ∧
+    (messageCallGas .pectra 0 (2 ^ 256 - 1) 22788 0 2600).subCall < GAS_BOUND := by decide
 
 end LeanXmssFv

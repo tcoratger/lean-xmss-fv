@@ -42,7 +42,7 @@ def LaneBody (j d : Nat) : Prop :=
         (chainFacts w0 e L E) gas state substate returnData)
       (Known CODE message (laneStart (j + 1) - 4)
         [add (BitVec.ofNat 256 (0x11a + 20 * j)) ptr,
-          chainWord w0 e i (loadWord message.data (add (BitVec.ofNat 256 (0xf8 + 20 * j)) ptr).toNat
+          chainWord w0 e i (loadWord message.data (add (BitVec.ofNat 256 (0xdc + 20 * j)) ptr).toNat
             32) d, i, db, th, ptr, dg, e, P] size
         (chainFacts w0 e L E) (gas - bodyGas d) state substate returnData)
 
@@ -316,7 +316,7 @@ theorem laneBody {fork : Fork} {message : Message fork} {state : TransactionStat
         (chainFacts w0 e L E) gas state substate returnData)
       (Known CODE message (laneStart (j + 1) - 4)
         [add (BitVec.ofNat 256 (0x11a + 20 * j)) ptr,
-          chainWord w0 e i (loadWord message.data (add (BitVec.ofNat 256 (0xf8 + 20 * j)) ptr).toNat
+          chainWord w0 e i (loadWord message.data (add (BitVec.ofNat 256 (0xdc + 20 * j)) ptr).toNat
             32) (digitOf j db.toNat), i, db, th, ptr, dg, e, P] size
         (chainFacts w0 e L E) (gas - bodyGas (digitOf j db.toNat)) state substate returnData) := by
   obtain ⟨t3, t2, t1⟩ := laneTests hj hdb hth

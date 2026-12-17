@@ -29,7 +29,7 @@ def digitAt (dg : U256) (i : Nat) : Nat := dg.toNat / 2 ^ (254 - 2 * i) % 4
 
 /-- The end of chain `i`: its value in the signature, hashed from its digit on. -/
 abbrev endWord (message : Message fork) (w0 e dg : U256) (i : Nat) : U256 :=
-  chainWord w0 e (BitVec.ofNat 256 i) (loadWord message.data (0xf8 + 20 * i) 32) (digitAt dg i)
+  chainWord w0 e (BitVec.ofNat 256 i) (loadWord message.data (0xdc + 20 * i) 32) (digitAt dg i)
 
 /-- The 20-byte ends of the first `k` chains. -/
 def ends (message : Message fork) (w0 e dg : U256) : Nat → ByteArray
@@ -164,8 +164,8 @@ theorem lane (hfork : .shapella ≤ fork) {j p : Nat} (hj : j < 4) (hp : p < 20)
     apply BitVec.eq_of_toNat_eq
     simp only [add, BitVec.toNat_add, BitVec.toNat_ofNat]
     omega
-  have hv : (add (BitVec.ofNat 256 (0xf8 + 20 * j)) (BitVec.ofNat 256 (80 * p))).toNat =
-      0xf8 + 20 * (4 * p + j) := by
+  have hv : (add (BitVec.ofNat 256 (0xdc + 20 * j)) (BitVec.ofNat 256 (80 * p))).toNat =
+      0xdc + 20 * (4 * p + j) := by
     rw [add, BitVec.toNat_add, BitVec.toNat_ofNat, BitVec.toNat_ofNat]
     omega
   rw [hi, hv, hd] at h'
@@ -176,22 +176,22 @@ theorem lane (hfork : .shapella ≤ fork) {j p : Nat} (hj : j < 4) (hp : p < 20)
 
 /-! ## One pass -/
 
-/-- From 0x13b, a pass reads its byte of the digest and the digits 3 in it. -/
+/-- From 0x138, a pass reads its byte of the digest and the digits 3 in it. -/
 theorem passStart (hfork : .shapella ≤ fork) {p : Nat} {dg e P : U256} {size gas : Nat}
     {facts : List (Nat × ByteArray)} (hgas : 34 ≤ gas) :
-    Hoare fork (Known CODE message 0x13b [BitVec.ofNat 256 (4 * p), BitVec.ofNat 256 (80 * p), dg,
+    Hoare fork (Known CODE message 0x138 [BitVec.ofNat 256 (4 * p), BitVec.ofNat 256 (80 * p), dg,
         e, P] size facts gas state substate returnData)
-      (Known CODE message 0x149 [BitVec.ofNat 256 (4 * p), dbW dg p, thW dg p,
+      (Known CODE message 0x146 [BitVec.ofNat 256 (4 * p), dbW dg p, thW dg p,
         BitVec.ofNat 256 (80 * p), dg, e, P] size facts (gas - 34) state substate returnData) := by
   iterate 12 sp_stepK
   exact Triple.of_imp fun _ h => h
 
-/-- From 0x27c, a pass that is not the last moves to the next one, at 0x13b. -/
+/-- From 0x278, a pass that is not the last moves to the next one, at 0x138. -/
 theorem passNext {p : Nat} (hp : p + 1 < 20) {db th dg e P : U256} {size gas : Nat}
     {facts : List (Nat × ByteArray)} (hgas : 41 ≤ gas) :
-    Hoare fork (Known CODE message 0x27c [BitVec.ofNat 256 (4 * p + 3 + 1), db, th,
+    Hoare fork (Known CODE message 0x278 [BitVec.ofNat 256 (4 * p + 3 + 1), db, th,
         BitVec.ofNat 256 (80 * p), dg, e, P] size facts gas state substate returnData)
-      (Known CODE message 0x13b [BitVec.ofNat 256 (4 * (p + 1)), BitVec.ofNat 256 (80 * (p + 1)),
+      (Known CODE message 0x138 [BitVec.ofNat 256 (4 * (p + 1)), BitVec.ofNat 256 (80 * (p + 1)),
         dg, e, P] size facts (gas - 41) state substate returnData) := by
   have hne : bitwiseXor 80#256 (BitVec.ofNat 256 (4 * p + 3 + 1)) ≠ 0 := fun h => by
     simp only [xor_eq_zero, BitVec.toNat_ofNat] at h
@@ -206,12 +206,12 @@ theorem passNext {p : Nat} (hp : p + 1 < 20) {db th dg e P : U256} {size gas : N
   rw [hi, hptr]
   exact Triple.of_imp fun _ h => h
 
-/-- From 0x27c, the last pass leaves the loop, at 0x28c. -/
+/-- From 0x278, the last pass leaves the loop, at 0x288. -/
 theorem passLast {db th dg e P : U256} {size gas : Nat} {facts : List (Nat × ByteArray)}
     (hgas : 41 ≤ gas) :
-    Hoare fork (Known CODE message 0x27c [BitVec.ofNat 256 (4 * 19 + 3 + 1), db, th,
+    Hoare fork (Known CODE message 0x278 [BitVec.ofNat 256 (4 * 19 + 3 + 1), db, th,
         BitVec.ofNat 256 (80 * 19), dg, e, P] size facts gas state substate returnData)
-      (Known CODE message 0x28c [80#256, 1600#256, dg, e, P] size facts (gas - 41) state substate
+      (Known CODE message 0x288 [80#256, 1600#256, dg, e, P] size facts (gas - 41) state substate
         returnData) := by
   iterate 12 sp_stepK
   exact Triple.of_imp fun _ h => h
@@ -222,12 +222,12 @@ def passGas (dg : U256) (p : Nat) : Nat :=
     chainGas (digitAt dg (4 * p + 2)) + chainGas (digitAt dg (4 * p + 3)) + 41
 
 /-- Where pass `p` ends: at the start of the next pass, or after the loop for the last one. -/
-def passEnd (p : Nat) : Nat := if p + 1 < 20 then 0x13b else 0x28c
+def passEnd (p : Nat) : Nat := if p + 1 < 20 then 0x138 else 0x288
 
 /-- **Pass `p`**: its four chains store their ends after the ends of the passes before it. -/
 theorem pass (hfork : .shapella ≤ fork) {p : Nat} (hp : p < 20) {dg e P w0 : U256} {L : ByteArray}
     (hL : L.size = 42) {budget : Nat} (hb : passGas dg p ≤ budget) :
-    Hoare fork (Grown CODE message 0x13b [BitVec.ofNat 256 (4 * p), BitVec.ofNat 256 (80 * p), dg,
+    Hoare fork (Grown CODE message 0x138 [BitVec.ofNat 256 (4 * p), BitVec.ofNat 256 (80 * p), dg,
         e, P] 0x140 CHAIN_TOP (chainFacts w0 e L (ends message w0 e dg (4 * p))) budget state
         substate returnData)
       (Grown CODE message (passEnd p) [BitVec.ofNat 256 (4 * (p + 1)),

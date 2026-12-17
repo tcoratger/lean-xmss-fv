@@ -35,35 +35,35 @@ theorem readFacts_leaf {L E : ByteArray} {F : List (Nat × ByteArray)} (hL : L.s
     readFacts ((0x11a, E) :: (0xf0, L) :: F) 0xf0 0x66a = some (L ++ E) := by
   sp_read [hL, hE]
 
-/-- From 0x28c, the code hashes the input of the one-time key and writes word 0 of the tree. -/
+/-- From 0x288, the code hashes the input of the one-time key and writes word 0 of the tree. -/
 theorem leafHash (hfork : .shapella ≤ fork) {dg e P w0 : U256} {L E : ByteArray}
     {size gas : Nat} (hsize : 0x140 ≤ size) (hL : L.size = 42) (hE : E.size = 1600)
     (hgas : 371 ≤ gas) :
-    Hoare fork (Known CODE message 0x28c [80#256, 1600#256, dg, e, P] size (chainFacts w0 e L E)
+    Hoare fork (Known CODE message 0x288 [80#256, 1600#256, dg, e, P] size (chainFacts w0 e L E)
         gas state substate returnData)
-      (Known CODE message 0x29f [1#256, e, keccak (L ++ E)] size
+      (Known CODE message 0x29b [1#256, e, keccak (L ++ E)] size
         [(0, wordBytes (bitwiseOr 131072#256 P))] (gas - 371) state substate returnData) := by
   iterate 5 sp_stepK
   refine Triple.seq (keccak256_known_read (by sp_code) (by sp_code) (readFacts_leaf hL hE)
     (by evm_mem; omega)) ?_
-  rw [show keccak256Cost 1642#256 = 342 from rfl, show 660 + 1 = 661 from rfl]
+  rw [show keccak256Cost 1642#256 = 342 from rfl, show 656 + 1 = 657 from rfl]
   iterate 6 sp_stepK
   exact Triple.of_imp fun _ h => h.mono (by simp)
 
 /-- The bytes of the sibling of level `lv`, from the signature. -/
 abbrev sibBytes (data : ByteArray) (lv : U256) : ByteArray :=
-  ⟨(bufferRead data (add 1828#256 (mul 20#256 lv)).toNat 20).toArray⟩
+  ⟨(bufferRead data (add 1800#256 (mul 20#256 lv)).toNat 20).toArray⟩
 
 /-- Word 1 of the hash of level `lv`: the level, then the index of the parent of `ec`. -/
 abbrev treeW1 (lv ec : U256) : U256 :=
   bitwiseOr (bitwiseShl 208#256 lv) (bitwiseShl 176#256 (bitwiseShr 1#256 ec))
 
-/-- From 0x29f, a level writes its word 1 from the level and the index of the parent. -/
+/-- From 0x29b, a level writes its word 1 from the level and the index of the parent. -/
 theorem levelHead (hfork : .shapella ≤ fork) {lv ec nd tw0 : U256} {size gas : Nat}
     (hsize : 0x140 ≤ size) (hgas : 37 ≤ gas) :
-    Hoare fork (Known CODE message 0x29f [lv, ec, nd] size [(0, wordBytes tw0)] gas state substate
+    Hoare fork (Known CODE message 0x29b [lv, ec, nd] size [(0, wordBytes tw0)] gas state substate
         returnData)
-      (Known CODE message 0x2b0 [bitwiseShr 1#256 ec, lv, ec, nd] size
+      (Known CODE message 0x2ac [bitwiseShr 1#256 ec, lv, ec, nd] size
         [(0x20, wordBytes (treeW1 lv ec)), (0, wordBytes tw0)] (gas - 37) state substate
         returnData) := by
   iterate 13 sp_stepK
@@ -72,9 +72,9 @@ theorem levelHead (hfork : .shapella ≤ fork) {lv ec nd tw0 : U256} {size gas :
 /-- A left child: the node goes at 0x2a, the sibling at 0x3e, then the 82 bytes are hashed. -/
 theorem levelMid0 (hfork : .shapella ≤ fork) {par lv ec nd tw0 w1 : U256} {size gas : Nat}
     (hb : bitwiseAnd 1#256 ec = 0) (hsize : 0x140 ≤ size) (hgas : 123 ≤ gas) :
-    Hoare fork (Known CODE message 0x2b0 [par, lv, ec, nd] size
+    Hoare fork (Known CODE message 0x2ac [par, lv, ec, nd] size
         [(0x20, wordBytes w1), (0, wordBytes tw0)] gas state substate returnData)
-      (Known CODE message 0x2d1 [keccak (wordBytes tw0 ++ (memoryReadBytes (wordBytes w1) 0 10 ++
+      (Known CODE message 0x2cd [keccak (wordBytes tw0 ++ (memoryReadBytes (wordBytes w1) 0 10 ++
         (memoryReadBytes (wordBytes nd) 0 20 ++ sibBytes message.data lv))), par, lv]
         size [(0, wordBytes tw0)] (gas - 123) state substate returnData) := by
   -- The offset of the node is 0x2a and that of the sibling 0x3e.
@@ -89,9 +89,9 @@ theorem levelMid0 (hfork : .shapella ≤ fork) {par lv ec nd tw0 w1 : U256} {siz
 /-- A right child: the node goes at 0x3e, the sibling at 0x2a, then the 82 bytes are hashed. -/
 theorem levelMid1 (hfork : .shapella ≤ fork) {par lv ec nd tw0 w1 : U256} {size gas : Nat}
     (hb : bitwiseAnd 1#256 ec = 1) (hsize : 0x140 ≤ size) (hgas : 123 ≤ gas) :
-    Hoare fork (Known CODE message 0x2b0 [par, lv, ec, nd] size
+    Hoare fork (Known CODE message 0x2ac [par, lv, ec, nd] size
         [(0x20, wordBytes w1), (0, wordBytes tw0)] gas state substate returnData)
-      (Known CODE message 0x2d1 [keccak (wordBytes tw0 ++ (memoryReadBytes (wordBytes w1) 0 10 ++
+      (Known CODE message 0x2cd [keccak (wordBytes tw0 ++ (memoryReadBytes (wordBytes w1) 0 10 ++
         (sibBytes message.data lv ++ memoryReadBytes (wordBytes nd) 0 20))), par, lv]
         size [(0, wordBytes tw0)] (gas - 123) state substate returnData) := by
   -- The offset of the node is 0x3e and that of the sibling 0x2a.
@@ -129,9 +129,9 @@ theorem bit_cases (ec : U256) : bitwiseAnd 1#256 ec = 0 ∨ bitwiseAnd 1#256 ec 
 /-- **One level** of the Merkle path hashes the node with its sibling. -/
 theorem level (hfork : .shapella ≤ fork) {lv ec nd tw0 : U256} {size gas : Nat}
     (hsize : 0x140 ≤ size) (hgas : 160 ≤ gas) :
-    Hoare fork (Known CODE message 0x29f [lv, ec, nd] size [(0, wordBytes tw0)] gas state substate
+    Hoare fork (Known CODE message 0x29b [lv, ec, nd] size [(0, wordBytes tw0)] gas state substate
         returnData)
-      (Known CODE message 0x2d1 [levelHash message.data tw0 lv ec nd, bitwiseShr 1#256 ec, lv] size
+      (Known CODE message 0x2cd [levelHash message.data tw0 lv ec nd, bitwiseShr 1#256 ec, lv] size
         [(0, wordBytes tw0)] (gas - 160) state substate returnData) := by
   refine Triple.seq (levelHead hfork hsize (by omega)) ?_
   unfold levelHash
@@ -146,8 +146,8 @@ theorem level (hfork : .shapella ≤ fork) {lv ec nd tw0 : U256} {size gas : Nat
 /-- After a level below the top, the code goes to the next level. -/
 theorem levelNext {lv par nd : U256} {size gas : Nat} {facts : List (Nat × ByteArray)}
     (hlv : bitwiseXor 33#256 (add 1#256 lv) ≠ 0) (hgas : 31 ≤ gas) :
-    Hoare fork (Known CODE message 0x2d1 [nd, par, lv] size facts gas state substate returnData)
-      (Known CODE message 0x29f [add 1#256 lv, par, nd] size facts (gas - 31) state substate
+    Hoare fork (Known CODE message 0x2cd [nd, par, lv] size facts gas state substate returnData)
+      (Known CODE message 0x29b [add 1#256 lv, par, nd] size facts (gas - 31) state substate
         returnData) := by
   iterate 8 sp_stepK
   exact Triple.of_imp fun _ h => h
@@ -155,8 +155,8 @@ theorem levelNext {lv par nd : U256} {size gas : Nat} {facts : List (Nat × Byte
 /-- After the top level, the code leaves the loop. -/
 theorem levelLast {lv par nd : U256} {size gas : Nat} {facts : List (Nat × ByteArray)}
     (hlv : bitwiseXor 33#256 (add 1#256 lv) = 0) (hgas : 31 ≤ gas) :
-    Hoare fork (Known CODE message 0x2d1 [nd, par, lv] size facts gas state substate returnData)
-      (Known CODE message 0x2dd [add 1#256 lv, par, nd] size facts (gas - 31) state substate
+    Hoare fork (Known CODE message 0x2cd [nd, par, lv] size facts gas state substate returnData)
+      (Known CODE message 0x2d9 [add 1#256 lv, par, nd] size facts (gas - 31) state substate
         returnData) := by
   iterate 8 sp_stepK
   exact Triple.of_imp fun _ h => h

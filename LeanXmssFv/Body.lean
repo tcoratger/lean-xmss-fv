@@ -5,7 +5,7 @@ public import LeanXmssFv.Verify
 /-!
 # The body of the verifier
 
-- From 0x69, the code returns 1 when the scheme accepts the arguments, and 0 otherwise.
+- From 0x66, the code returns 1 when the scheme accepts the arguments, and 0 otherwise.
 -/
 
 @[expose] public section
@@ -31,13 +31,13 @@ def GROWTH_GAS : Nat := 157
 
 /-- The frame after the setup is a frame of the chains, before any chain. -/
 theorem toChains {dg e P : U256} {gas : Nat} (hgas : GROWTH_GAS ≤ gas) :
-    Hoare fork (Known CODE message 0x13b [0, 0, dg, e, P] 0x140
+    Hoare fork (Known CODE message 0x138 [0, 0, dg, e, P] 0x140
         [(0xf0, wordBytes (bitwiseOr 65536#256 (chainW0 P e))), (0x110, wordBytes (eLo e)),
           (0xc0, wordBytes (eLo e)), (0xa0, wordBytes (chainW0 P e)),
           (0x70, wordBytes (posWord 1 e)), (0x50, wordBytes (chainW0 P e)),
           (0x20, wordBytes (posWord 2 e)), (0, wordBytes (chainW0 P e))]
         gas state substate returnData)
-      (Grown CODE message 0x13b [0, 0, dg, e, P] 0x140 CHAIN_TOP
+      (Grown CODE message 0x138 [0, 0, dg, e, P] 0x140 CHAIN_TOP
         (chainFacts (chainW0 P e) e (wordBytes (bitwiseOr 65536#256 (chainW0 P e)) ++
           memoryReadBytes (wordBytes (eLo e)) 0 10) (ends message (chainW0 P e) e dg 0))
         (gas - GROWTH_GAS) state substate returnData) := by
@@ -84,7 +84,7 @@ theorem toChains {dg e P : U256} {gas : Nat} (hgas : GROWTH_GAS ≤ gas) :
     List.not_mem_nil, or_false] at hf ⊢
   rcases hf with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> simp
 
-/-- From 0x28c, the code hashes the one-time key, climbs the 32 levels and answers. -/
+/-- From 0x288, the code hashes the one-time key, climbs the 32 levels and answers. -/
 theorem tail (hfork : .shapella ≤ fork) {dg e P : U256} {L E : ByteArray} {size gas : Nat}
     (hsize : 0x140 ≤ size) (hL : L.size = 42) (hE : E.size = 1600) (he : e.toNat < 2 ^ 32)
     (hgas : 371 + 191 * 32 + 32 ≤ gas) :
@@ -101,16 +101,16 @@ theorem tail (hfork : .shapella ≤ fork) {dg e P : U256} {L E : ByteArray} {siz
     (fun _ h => by rw [hec]; exact h) fun _ h => h) ?_
   exact finish hfork hsize (by omega)
 
-/-- The gas of the body from 0x69: the digest, the digit sum, the setup, the growth of memory,
+/-- The gas of the body from 0x66: the digest, the digit sum, the setup, the growth of memory,
 the 20 passes, the one-time key, the 32 levels and the answer. -/
 def BODY_GAS : Nat := 151 + 77 + 10 + 138 + GROWTH_GAS + PASSES_GAS + 371 + 191 * 32 + 32
 
-/-- **The body.** From 0x69, the code returns the verdict that the scheme gives on the call.
+/-- **The body.** From 0x66, the code returns the verdict that the scheme gives on the call.
 
 The state it ends with reads as the start state, and it keeps the substate. -/
 theorem body (hfork : .shapella ≤ fork) {gas : Nat} (he : (EW message).toNat < 2 ^ 32)
     (hgas : BODY_GAS ≤ gas) :
-    Spec fork (Known CODE message 0x69 [M1 message, EW message, PW message, ROOT message] 0 []
+    Spec fork (Known CODE message 0x66 [M1 message, EW message, PW message, ROOT message] 0 []
         gas state substate returnData)
       (fun evm => Answer state (some (if gapWord (callDigest message) = 0 then
         rootWord message.data (nodeW message.data (treeW0 message) (EW message).toNat

@@ -8,10 +8,10 @@ N = 20                  # bytes of a hash value, of the public parameter and of 
 V, W, T = 80, 4, 160    # WOTS+C: V chains of W positions (2-bit digits), digits of sum T
 H = 32                  # the height of the tree: 2^32 one-time keys
 MSG_LEN = 40            # bytes of a message
-SIG = N + V * N + H * N         # randomizer, chain values, path: 2,260 bytes
+SIG = 4 + N + V * N + H * N     # leaf index, randomizer, chain values, path: 2,264 bytes
 ATTEMPTS = 2**32        # the signer's search stops after this many randomizers
 TAG = b"leanXMSS"
-CONTEXT = b"leanXMSS:h32w4T160"     # 18 bytes: the name, h, w and T (not n or v; see Spec.lean)
+CONTEXT = b"leanXMSS:160-v1" + bytes(3)     # 18 bytes: "leanXMSS:160-v1" || 0^3 (see Spec.lean)
 FRAME = b"\x00\x12" + CONTEXT   # FIPS 205's framing of a message under a context: 0x00 || len(CONTEXT) || CONTEXT
 
 # Address types. 0, 1, 2 and 5 are FIPS 205's.
@@ -177,12 +177,13 @@ def keygen_range(S, first, last):
         return secrets(P, S, 1, adrs(SURROGATE, 0, z, j))[0]
     levels = merkle(P, first, [wots_pk(P, S, e) for e in range(first, last + 1)], H, surrogate)
     root = levels[H][0]
-    return root + P, (S, P, prf, root, first, last, levels, surrogate)
+    return P + root, (S, P, prf, root, first, last, levels, surrogate)
 
 
 def sign(sk, e, m):
-    """The signature of m at leaf index e: the least randomizer from R0 on, big-endian modulo 2^(8 N), whose digest
-    has digits of sum T, the chains opened at its digits, the path. Never sign two messages at one leaf index."""
+    """The signature of m at leaf index e: e (4 bytes, big-endian), the least randomizer from R0 on, big-endian
+    modulo 2^(8 N), whose digest has digits of sum T, the chains opened at its digits, the path. Never sign two
+    messages at one leaf index."""
     S, P, prf, root, first, last, levels, surrogate = sk
     assert len(m) == MSG_LEN and first <= e <= last
     R0 = int.from_bytes(keccak256(prf + P + FRAME + m + be32(e))[:N], "big")
@@ -197,16 +198,16 @@ def sign(sk, e, m):
     values = [chain(P, e, i, starts[i], 0, x[i]) for i in range(V)]
     path = [levels[z][(e >> z ^ 1) - (first >> z)] if 0 <= (e >> z ^ 1) - (first >> z) < len(levels[z])
             else surrogate(z, e >> z ^ 1) for z in range(H)]
-    return R + b"".join(values) + b"".join(path)
+    return e.to_bytes(4, "big") + R + b"".join(values) + b"".join(path)
 
 
-def verify(pk, e, m, sig):
-    if len(pk) != 2 * N or not 0 <= e < 2**H or len(m) != MSG_LEN or len(sig) != SIG:
+def verify(pk, m, sig):
+    if len(pk) != 2 * N or len(m) != MSG_LEN or len(sig) != SIG:
         return False
-    root, P = pk[:N], pk[N:]
-    R = sig[:N]
-    leaf = wots_pk_from_sig(P, root, e, m, R, chunks(sig[N:N + V * N], N))
-    return leaf is not None and climb(P, leaf, e, chunks(sig[N + V * N:], N)) == root
+    P, root = pk[:N], pk[N:]
+    e, R = int.from_bytes(sig[:4], "big"), sig[4:4 + N]
+    leaf = wots_pk_from_sig(P, root, e, m, R, chunks(sig[4 + N:4 + N + V * N], N))
+    return leaf is not None and climb(P, leaf, e, chunks(sig[4 + N + V * N:], N)) == root
 
 
 if __name__ == "__main__":
@@ -215,7 +216,7 @@ if __name__ == "__main__":
     pk, sk = keygen_range(bytes(32), 1024, 2047)
     m = bytes(range(MSG_LEN))
     sig = sign(sk, 1500, m)
-    assert len(sig) == SIG == 2260 and verify(pk, 1500, m, sig)
-    assert not verify(pk, 1501, m, sig) and not verify(pk, 2**H, m, sig)
-    assert not verify(pk, 1500, m[::-1], sig) and not verify(pk, 1500, m, sig[:-1] + bytes([sig[-1] ^ 1]))
+    assert len(sig) == SIG == 2264 and verify(pk, m, sig) and sig[:4] == (1500).to_bytes(4, "big")
+    assert not verify(pk, m, (1501).to_bytes(4, "big") + sig[4:])
+    assert not verify(pk, m[::-1], sig) and not verify(pk, m, sig[:-1] + bytes([sig[-1] ^ 1]))
     print("ok: public key", pk.hex())

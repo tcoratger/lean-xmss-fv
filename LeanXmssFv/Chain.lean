@@ -73,9 +73,9 @@ def bufferAt : Nat → Nat
 
 /-- The first bytes of the hashes of position `k`, in the four chains of a pass. -/
 def stepPcs : Nat → List Nat
-  | 0 => [0x166, 0x1b3, 0x200, 0x24d]
-  | 1 => [0x173, 0x1c0, 0x20d, 0x25a]
-  | _ => [0x180, 0x1cd, 0x21a, 0x267]
+  | 0 => [0x163, 0x1af, 0x1fc, 0x249]
+  | 1 => [0x170, 0x1bc, 0x209, 0x256]
+  | _ => [0x17d, 0x1c9, 0x216, 0x263]
 
 /-- The number of bytes of a hash of position `k`. -/
 def stepLen : Nat → Nat
@@ -253,11 +253,11 @@ theorem chainStep (hfork : .shapella ≤ fork) {k pc : Nat} (hk : k < 3) (hpc : 
 
 /-- The first byte of chain `j` of a pass, and the first byte after the four chains. -/
 def laneStart : Nat → Nat
-  | 0 => 0x149
-  | 1 => 0x195
-  | 2 => 0x1e2
-  | 3 => 0x22f
-  | _ => 0x27c
+  | 0 => 0x146
+  | 1 => 0x192
+  | 2 => 0x1de
+  | 3 => 0x22b
+  | _ => 0x278
 
 /-- The digit `j` of a byte, the most significant first. -/
 def digitOf (j b : Nat) : Nat := b / 4 ^ (3 - j) % 4

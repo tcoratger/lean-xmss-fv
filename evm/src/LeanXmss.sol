@@ -7,16 +7,17 @@ import {ILeanXmss} from "./ILeanXmss.sol";
 
 /// @title LeanXmss
 /// @notice Typed internal library for verifying leanXMSS signatures against the canonical verifier runtime.
-/// @dev Calls the standalone verifier runtime (`evm/bytecode/leanxmss.hex`, 761 bytes, assembled from
+/// @dev Calls the standalone verifier runtime (`evm/bytecode/leanxmss.hex`, 757 bytes, assembled from
 ///      `evm/asm/main.eas` with geas v0.3.3). Callers should validate the verifier address once at
 ///      deployment via `requireValidVerifier` (or deploy via `LeanXmssDeployer`) so `extcodehash` is pinned
 ///      to `RUNTIME_CODEHASH`. Deployed bytecode uses PUSH0 (EIP-3855, Shanghai+).
 library LeanXmss {
-    /// @notice Exact byte length of a leanXMSS signature: R (20) || 80 chain values (1600) || 32 siblings (640).
-    uint256 internal constant SIGNATURE_BYTES = 2260;
+    /// @notice Exact byte length of a leanXMSS signature: leaf index (4, big-endian) || R (20) ||
+    ///         80 chain values (1600) || 32 siblings (640).
+    uint256 internal constant SIGNATURE_BYTES = 2264;
 
-    /// @notice Keccak-256 codehash of `evm/bytecode/leanxmss.hex` (761 bytes).
-    bytes32 internal constant RUNTIME_CODEHASH = 0x2a359a3cc911e527523a68d0e415219970a29ad71e015671ca789086827eb754;
+    /// @notice Keccak-256 codehash of `evm/bytecode/leanxmss.hex` (757 bytes).
+    bytes32 internal constant RUNTIME_CODEHASH = 0x49146061ac8e9d1a6e6cf6e3445ab79990103d4149b1f2497d60da94f2e74fd8;
 
     /// @notice Thrown when a verifier address does not hold the exact expected runtime bytecode.
     error InvalidVerifierCodehash(address verifier, bytes32 actual, bytes32 expected);
@@ -35,50 +36,47 @@ library LeanXmss {
         return ILeanXmss(verifier);
     }
 
-    /// @notice Verifies a 2260-byte signature in calldata at leaf index `e` for the 40-byte message `m0 || m1`.
+    /// @notice Verifies a 2264-byte signature in calldata for the 40-byte message `m0 || m1`.
     /// @dev `verifier` MUST be trusted (checked once via `requireValidVerifier` or deployed via `LeanXmssDeployer`);
     ///      this pure helper does not check `verifier.codehash`.
     function verify(
         ILeanXmss verifier,
-        bytes20 root,
         bytes20 P,
-        uint32 e,
+        bytes20 root,
         bytes32 m0,
         bytes8 m1,
         bytes calldata sig
     ) internal pure returns (bool) {
         if (sig.length != SIGNATURE_BYTES) return false;
-        return verifier.verify(root, P, e, m0, m1, sig);
+        return verifier.verify(P, root, m0, m1, sig);
     }
 
-    /// @notice Verifies `verifier.codehash == RUNTIME_CODEHASH` and then checks a 2260-byte calldata signature.
+    /// @notice Verifies `verifier.codehash == RUNTIME_CODEHASH` and then checks a 2264-byte calldata signature.
     /// @dev Convenience entry point when `verifier` is not a validated immutable; reverts with `InvalidVerifierCodehash`
     ///      if `verifier` does not hold the pinned runtime bytecode.
     function verifyChecked(
         address verifier,
-        bytes20 root,
         bytes20 P,
-        uint32 e,
+        bytes20 root,
         bytes32 m0,
         bytes8 m1,
         bytes calldata sig
     ) internal view returns (bool) {
-        return verify(requireValidVerifier(verifier), root, P, e, m0, m1, sig);
+        return verify(requireValidVerifier(verifier), P, root, m0, m1, sig);
     }
 
-    /// @notice Verifies a 2260-byte signature in memory at leaf index `e` for the 40-byte message `m0 || m1`.
+    /// @notice Verifies a 2264-byte signature in memory for the 40-byte message `m0 || m1`.
     /// @dev `verifier` MUST be trusted (checked once via `requireValidVerifier` or deployed via `LeanXmssDeployer`);
     ///      this pure helper does not check `verifier.codehash`.
     function verifyMemory(
         ILeanXmss verifier,
-        bytes20 root,
         bytes20 P,
-        uint32 e,
+        bytes20 root,
         bytes32 m0,
         bytes8 m1,
         bytes memory sig
     ) internal pure returns (bool) {
         if (sig.length != SIGNATURE_BYTES) return false;
-        return verifier.verify(root, P, e, m0, m1, sig);
+        return verifier.verify(P, root, m0, m1, sig);
     }
 }

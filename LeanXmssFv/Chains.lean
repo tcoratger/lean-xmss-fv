@@ -22,7 +22,7 @@ variable {fork : Fork} {message : Message fork} {state : TransactionState} {subs
   {returnData : ByteArray}
 
 /-- Where the code is after `n` passes: at the start of the next one, or after the loop. -/
-def loopPc (n : Nat) : Nat := if n < 20 then 0x13b else 0x28c
+def loopPc (n : Nat) : Nat := if n < 20 then 0x138 else 0x288
 
 /-- The gas of the first `n` passes. -/
 def passesGas (dg : U256) : Nat → Nat
@@ -32,7 +32,7 @@ def passesGas (dg : U256) : Nat → Nat
 /-- **The first `n` passes** store the ends of the first `4 n` chains. -/
 theorem passes (hfork : .shapella ≤ fork) {dg e P w0 : U256} {L : ByteArray} (hL : L.size = 42) :
     ∀ n, n ≤ 20 → ∀ budget, passesGas dg n ≤ budget →
-      Hoare fork (Grown CODE message 0x13b [0, 0, dg, e, P] 0x140 CHAIN_TOP
+      Hoare fork (Grown CODE message 0x138 [0, 0, dg, e, P] 0x140 CHAIN_TOP
           (chainFacts w0 e L (ends message w0 e dg 0)) budget state substate returnData)
         (Grown CODE message (loopPc n) [BitVec.ofNat 256 (4 * n), BitVec.ofNat 256 (80 * n), dg, e,
           P] 0x140 CHAIN_TOP (chainFacts w0 e L (ends message w0 e dg (4 * n)))
@@ -44,7 +44,7 @@ theorem passes (hfork : .shapella ≤ fork) {dg e P w0 : U256} {L : ByteArray} (
     have hp := pass (message := message) (state := state) (substate := substate)
       (returnData := returnData) (w0 := w0) hfork (p := n) (by omega) (dg := dg) (e := e) (P := P)
       hL (budget := budget - passesGas dg n) (by simp only [passesGas] at hb; omega)
-    rw [show loopPc n = 0x13b by unfold loopPc; rw [ite_eq_left (by omega)]] at ih
+    rw [show loopPc n = 0x138 by unfold loopPc; rw [ite_eq_left (by omega)]] at ih
     refine Triple.seq ih ?_
     rw [show loopPc (n + 1) = passEnd n from rfl,
       show budget - passesGas dg (n + 1) = budget - passesGas dg n - passGas dg n by

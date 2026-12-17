@@ -144,10 +144,10 @@ variable {message}
 /-- **The one-time public key** from the signature is the code's key on a zero gap, else none. -/
 theorem run_wotsPkFromSig (hP : (PW message).toNat % 2 ^ 96 = 0)
     (hm : (M1 message).toNat % 2 ^ 192 = 0) (he : (EW message).toNat < 2 ^ 32) :
-    run (Spec.wotsPkFromSig ((word message.data 36).take 20) ((word message.data 4).take 20)
-        (EW message).toNat (word message.data 100 ++ (word message.data 132).take 8)
-        ((bufferRead message.data 228 2260).take 20)
-        (((bufferRead message.data 228 2260).drop 20).take 1600)) =
+    run (Spec.wotsPkFromSig ((word message.data 4).take 20) ((word message.data 36).take 20)
+        (EW message).toNat (word message.data 68 ++ (word message.data 100).take 8)
+        (((bufferRead message.data 196 2264).drop 4).take 20)
+        (((bufferRead message.data 196 2264).drop 24).take 1600)) =
       if gapWord (callDigest message) = 0 then
         some ((wordBytes (leafWord message)).data.toList.take 20)
       else none := by
@@ -156,24 +156,25 @@ theorem run_wotsPkFromSig (hP : (PW message).toNat % 2 ^ 96 = 0)
   have hdig := run_digits (dg := callDigest message)
     (P := (wordBytes (PW message)).data.toList.take 20)
     (root := (wordBytes (ROOT message)).data.toList.take 20) (e := (EW message).toNat)
-    (m := (wordBytes (loadWord message.data 100 32)).data.toList ++
+    (m := (wordBytes (loadWord message.data 68 32)).data.toList ++
       (wordBytes (M1 message)).data.toList.take 8)
-    (R := (bufferRead message.data 228 2260).take 20) (by
-      rw [wordBytes_keccak, preimage_toList hm he, take_bufferRead _ _ (by omega),
+    (R := ((bufferRead message.data 196 2264).drop 4).take 20) (by
+      rw [wordBytes_keccak, preimage_toList hm he, drop_bufferRead _ _ (by omega),
+        take_bufferRead _ _ (by omega),
         ← take_bufferRead (n := 32) _ _ (by omega), ← wordBytes_loadWord_toList])
   rw [Spec.wotsPkFromSig, run_bind, hdig]
   by_cases hT : ((List.range 80).map (digitAt (callDigest message))).sum = 160
   · rw [ite_eq_left ((gapWord_eq_zero _).mpr hT), ite_eq_right (by simpa [Spec.T] using hT),
       run_bind, run_map, run_mapM]
     -- The 80 chain values: the chunks of 20 bytes after `R`.
-    have hch : Spec.chunks (((bufferRead message.data 228 2260).drop 20).take 1600) Spec.N =
-        (List.range 80).map fun i => bufferRead message.data (248 + 20 * i) 20 := by
+    have hch : Spec.chunks (((bufferRead message.data 196 2264).drop 24).take 1600) Spec.N =
+        (List.range 80).map fun i => bufferRead message.data (220 + 20 * i) 20 := by
       rw [drop_bufferRead _ _ (by omega), take_bufferRead _ _ (by omega),
         show (1600 : Nat) = 20 * 80 from rfl, Spec.N, chunks_bufferRead]
     -- Each chain end is the high 20 bytes of the word that the code stores.
-    have hends : ((List.range 80).map fun i => (bufferRead message.data (248 + 20 * i) 20, i)).map
+    have hends : ((List.range 80).map fun i => (bufferRead message.data (220 + 20 * i) 20, i)).map
         (fun a => run (match a with
-          | (value, i) => Spec.chain ((wordBytes (loadWord message.data 36 32)).data.toList.take 20)
+          | (value, i) => Spec.chain ((wordBytes (loadWord message.data 4 32)).data.toList.take 20)
             (EW message).toNat i value
             (((List.range 80).map (digitAt (callDigest message))).getD i 0) (Spec.W - 1))) =
         (List.range 80).map fun i => (wordBytes (endWord message (chainW0 (PW message) (EW message))
@@ -205,8 +206,8 @@ variable {fork : Fork} {message : Message fork}
 /-- The word 0 of the hashes of the tree: `P`, then the type 2. -/
 abbrev treeW0 (message : Message fork) : U256 := bitwiseOr 131072#256 (PW message)
 
-/-- The sibling of level `n + 1`: 20 bytes of the signature from byte 1,848 + 20 n. -/
-abbrev sibling (data : ByteArray) (n : Nat) : List UInt8 := bufferRead data (1848 + 20 * n) 20
+/-- The sibling of level `n + 1`: 20 bytes of the calldata from byte 1,820 + 20 n. -/
+abbrev sibling (data : ByteArray) (n : Nat) : List UInt8 := bufferRead data (1820 + 20 * n) 20
 
 /-- The step of the scheme's climb at height `z`. -/
 abbrev climbStep (P : List UInt8) (e : Nat) (value : List UInt8) (a : List UInt8 × Nat) :
@@ -268,15 +269,15 @@ end Path
 /-- The word that the code returns is 1 when the 20 high bytes of the node are those of the root. -/
 theorem rootWord_eq (data : ByteArray) (nd : U256) :
     rootWord data nd = if (wordBytes nd).data.toList.take 20 =
-      (wordBytes (loadWord data 4 32)).data.toList.take 20 then 1 else 0 := by
+      (wordBytes (loadWord data 36 32)).data.toList.take 20 then 1 else 0 := by
   rw [rootWord, isZero, take20_wordBytes, take20_wordBytes]
   have h1 := nd.isLt
-  have h2 := (loadWord data 4 32).isLt
+  have h2 := (loadWord data 36 32).isLt
   refine if_congr ?_ rfl rfl
   rw [be_inj, Nat.mod_eq_of_lt (by omega : nd.toNat / 2 ^ 96 < 256 ^ 20),
-    Nat.mod_eq_of_lt (by omega : (loadWord data 4 32).toNat / 2 ^ 96 < 256 ^ 20)]
-  have hx : bitwiseShr 96#256 (bitwiseXor (loadWord data 4 32) nd) =
-      bitwiseXor (bitwiseShr 96#256 (loadWord data 4 32)) (bitwiseShr 96#256 nd) := by
+    Nat.mod_eq_of_lt (by omega : (loadWord data 36 32).toNat / 2 ^ 96 < 256 ^ 20)]
+  have hx : bitwiseShr 96#256 (bitwiseXor (loadWord data 36 32) nd) =
+      bitwiseXor (bitwiseShr 96#256 (loadWord data 36 32)) (bitwiseShr 96#256 nd) := by
     simp only [bitwiseShr_eq, bitwiseXor, BitVec.ushiftRight_xor_distrib]
   rw [hx, xor_eq_zero, toNat_bitwiseShr, toNat_bitwiseShr,
     show (96#256 : U256).toNat = 96 from rfl]
@@ -288,45 +289,46 @@ theorem rootWord_eq (data : ByteArray) (nd : U256) :
 - Otherwise it returns whether the node it climbs to has the 20 high bytes of the root. -/
 theorem accepts_args {fork : Fork} {message : Message fork}
     (hP : (PW message).toNat % 2 ^ 96 = 0) (hm : (M1 message).toNat % 2 ^ 192 = 0)
-    (he : (EW message).toNat < 2 ^ 32) (hlen : (LEN message).toNat = 2260) :
+    (he : (EW message).toNat < 2 ^ 32) (hlen : (LEN message).toNat = 2264) :
     (if accepts (args message) then 1 else 0 : U256) =
       if gapWord (callDigest message) = 0 then
         rootWord message.data (nodeW message.data (treeW0 message) (EW message).toNat
           (leafWord message) 32)
       else 0 := by
-  have hE : leanXMSS.Spec.toNat (word message.data 68) = (EW message).toNat :=
-    (toNat_loadWord _ _).symm
-  simp only [accepts, hlen, hE, Nat.reduceMul, Nat.reduceAdd]
+  -- The leaf index is the number of the first 4 bytes of `sig`.
+  have hE : leanXMSS.Spec.toNat ((bufferRead message.data 196 2264).take 4) =
+      (EW message).toNat := by
+    rw [take_bufferRead _ _ (by omega), toNat_top4]
+  simp only [accepts, hlen, Nat.reduceMul, Nat.reduceAdd]
   have h20 : ∀ o, (List.take 20 (word message.data o)).length = 20 := fun o => by
     simp [word, bufferRead_length]
   have hpk : (List.take 20 (word message.data 4) ++ List.take 20 (word message.data 36)).length =
       2 * Spec.N := by simp only [List.length_append, h20, Spec.N]
-  have hH : ¬ 2 ^ Spec.H ≤ (EW message).toNat := by simp only [Spec.H]; omega
-  have hmsg : (word message.data 100 ++ List.take 8 (word message.data 132)).length =
+  have hmsg : (word message.data 68 ++ List.take 8 (word message.data 100)).length =
       Spec.MSG_LEN := by simp [word, bufferRead_length, Spec.MSG_LEN]
-  have hsig : (bufferRead message.data 228 2260).length = Spec.SIG := by
+  have hsig : (bufferRead message.data 196 2264).length = Spec.SIG := by
     rw [bufferRead_length]; decide
   rw [Spec.verify]
-  simp only [hpk, hmsg, hsig, ne_eq, not_true_eq_false, hH, or_self, ↓reduceIte, Spec.N, Spec.V,
-    Nat.reduceMul, Nat.reduceAdd, List.take_left' (h20 4), List.drop_left' (h20 4), run_bind]
+  simp only [hpk, hmsg, hsig, ne_eq, not_true_eq_false, or_self, ↓reduceIte, Spec.N, Spec.V,
+    Nat.reduceMul, Nat.reduceAdd, List.take_left' (h20 4), List.drop_left' (h20 4), hE, run_bind]
   rw [run_wotsPkFromSig hP hm he]
   by_cases hg : gapWord (callDigest message) = 0
   · rw [ite_eq_left hg, ite_eq_left hg]
     simp only [run_bind, run_pure]
     -- The 32 siblings: the chunks of 20 bytes after the chain values.
-    have hpath : Spec.climb (Spec.treeNode (List.take 20 (word message.data 36)))
+    have hpath : Spec.climb (Spec.treeNode (List.take 20 (word message.data 4)))
         ((wordBytes (leafWord message)).data.toList.take 20) (EW message).toNat
-        (Spec.chunks (List.drop 1620 (bufferRead message.data 228 2260)) 20) =
+        (Spec.chunks (List.drop 1624 (bufferRead message.data 196 2264)) 20) =
         ((List.range 32).map fun z => (sibling message.data z, z)).foldlM
           (climbStep ((wordBytes (PW message)).data.toList.take 20) (EW message).toNat)
           ((wordBytes (leafWord message)).data.toList.take 20) := by
-      rw [drop_bufferRead _ _ (by omega), show (2260 - 1620 : Nat) = 20 * 32 from rfl,
+      rw [drop_bufferRead _ _ (by omega), show (2264 - 1624 : Nat) = 20 * 32 from rfl,
         chunks_bufferRead, Spec.climb, zipIdx_map_range, word, ← wordBytes_loadWord_toList]
     rw [hpath, run_climb_levels hP he _ 32 le_rfl, rootWord_eq, word,
       ← wordBytes_loadWord_toList]
     by_cases ht : (wordBytes (nodeW message.data (treeW0 message) (EW message).toNat
         (leafWord message) 32)).data.toList.take 20 =
-        (wordBytes (loadWord message.data 4 32)).data.toList.take 20
+        (wordBytes (loadWord message.data 36 32)).data.toList.take 20
     · rw [ite_eq_left ht, ite_eq_left (by simp [ht])]
     · rw [ite_eq_right ht, ite_eq_right (by simpa using ht)]
   · rw [ite_eq_right hg, ite_eq_right hg]
